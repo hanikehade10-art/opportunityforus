@@ -539,6 +539,7 @@ export async function queryPublishedSlugsForSitemap(): Promise<
     .from('opportunities')
     .select('slug, updated_at')
     .eq('status', 'published')
+    .eq('is_sample', false)
     .order('published_at', { ascending: false });
 
   if (error || !data) return [];

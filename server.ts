@@ -79,6 +79,142 @@ function escapeXml(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
+function isSiteIndexingEnabled(): boolean {
+  const raw = (process.env.SITE_INDEXING ?? '').trim().toLowerCase();
+  return raw === 'on' || raw === 'true' || raw === '1';
+}
+
+const PRIVATE_PATH_PREFIXES = [
+  '/admin',
+  '/api',
+  '/dashboard',
+  '/saved',
+  '/account',
+  '/profile',
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/auth',
+];
+
+function normalizePathname(rawPath: string): string {
+  const clean = (rawPath || '/').split('?')[0].split('#')[0] || '/';
+  return clean.length > 1 ? clean.replace(/\/+$/, '') : '/';
+}
+
+function isPrivatePath(rawPath: string): boolean {
+  const p = normalizePathname(rawPath);
+  return PRIVATE_PATH_PREFIXES.some(
+    (prefix) => p === prefix || p.startsWith(`${prefix}/`)
+  );
+}
+
+const PUBLIC_PAGE_META: Record<
+  string,
+  { title: string; description: string; canonicalPath: string }
+> = {
+  '/': {
+    title: 'OpportunityForUs (OFU) — Opportunities Without Limits.',
+    description:
+      'Opportunities Without Limits. Built in Nigeria. Open to everyone. Designed for global impact.',
+    canonicalPath: '/',
+  },
+  '/explore': {
+    title: 'Explore Opportunities — OpportunityForUs (OFU)',
+    description:
+      'Search and filter opportunities across skilled trades, agriculture, education, work, funding, hackathons, creative industries, business, and community impact.',
+    canonicalPath: '/explore',
+  },
+  '/categories': {
+    title: 'All 13 Categories — OpportunityForUs (OFU)',
+    description:
+      'Browse all 13 opportunity categories on OpportunityForUs—including scholarships, grants, jobs, hackathons, competitions, skilled trades, and agriculture.',
+    canonicalPath: '/categories',
+  },
+  '/about': {
+    title: 'About & Trust — OpportunityForUs (OFU)',
+    description:
+      'Built in Nigeria. Open to everyone. Learn about OpportunityForUs and our honest verification policy.',
+    canonicalPath: '/about',
+  },
+  '/contact': {
+    title: 'Contact — OpportunityForUs (OFU)',
+    description:
+      'Contact OpportunityForUs, read common questions, or report a listing or site issue.',
+    canonicalPath: '/contact',
+  },
+  '/faq': {
+    title: 'FAQ — OpportunityForUs (OFU)',
+    description:
+      'Plain-language answers about OpportunityForUs—open to everyone, free to browse, and never requiring a degree or CV.',
+    canonicalPath: '/faq',
+  },
+  '/privacy': {
+    title: 'Privacy Policy — OpportunityForUs (OFU)',
+    description:
+      'Plain-language privacy policy explaining what data OpportunityForUs collects and how you stay in control.',
+    canonicalPath: '/privacy',
+  },
+  '/terms': {
+    title: 'Terms of Use — OpportunityForUs (OFU)',
+    description:
+      'Plain-language terms for using OpportunityForUs and sharing opportunities.',
+    canonicalPath: '/terms',
+  },
+  '/for-organisations': {
+    title: 'For Organisations — OpportunityForUs (OFU)',
+    description:
+      'Information and checklist for organisations who want to share genuine opportunities on OpportunityForUs.',
+    canonicalPath: '/for-organisations',
+  },
+  '/post-opportunity': {
+    title: 'For Organisations — OpportunityForUs (OFU)',
+    description:
+      'Information and checklist for organisations who want to share genuine opportunities on OpportunityForUs.',
+    canonicalPath: '/for-organisations',
+  },
+  '/submit': {
+    title: 'For Organisations — OpportunityForUs (OFU)',
+    description:
+      'Information and checklist for organisations who want to share genuine opportunities on OpportunityForUs.',
+    canonicalPath: '/for-organisations',
+  },
+};
+
+const SITEMAP_PUBLIC_PATHS: { path: string; priority: string }[] = [
+  { path: '/', priority: '1.0' },
+  { path: '/explore', priority: '0.9' },
+  { path: '/categories', priority: '0.8' },
+  { path: '/about', priority: '0.6' },
+  { path: '/contact', priority: '0.6' },
+  { path: '/faq', priority: '0.7' },
+  { path: '/privacy', priority: '0.4' },
+  { path: '/terms', priority: '0.4' },
+  { path: '/for-organisations', priority: '0.7' },
+];
+
+function applyRobotsPolicy(
+  html: string,
+  res: Response,
+  allowIndexing: boolean
+): string {
+  const robotsValue = allowIndexing ? 'index, follow' : 'noindex, nofollow';
+  res.setHeader('X-Robots-Tag', robotsValue);
+
+  if (/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i.test(html)) {
+    return html.replace(
+      /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i,
+      `<meta name="robots" content="${robotsValue}" />`
+    );
+  }
+  return html.replace(
+    /<\/head>/i,
+    `    <meta name="robots" content="${robotsValue}" />\n  </head>`
+  );
+}
+
 function injectPageSeo(
   html: string,
   meta: {
@@ -115,6 +251,12 @@ function injectPageSeo(
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
+
+  // All API responses must never be indexed
+  app.use('/api', (_req: Request, res: Response, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
 
   // Health check — never exposes secrets or provider names
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -602,20 +744,55 @@ async function startServer() {
     }
   });
 
-  // Dynamic XML Sitemap (lists public /, /explore, and published /opportunities/:slug)
+  // Dynamic robots.txt controlled by SITE_INDEXING (default: Disallow: /)
+  app.get('/robots.txt', (_req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache');
+    if (!isSiteIndexingEnabled()) {
+      res.send(
+        [
+          '# Pre-launch restrictive robots.txt — indexing is currently off (SITE_INDEXING != on)',
+          '# Private account, auth, API, and admin routes remain noindex permanently.',
+          'User-agent: *',
+          'Disallow: /',
+          '',
+        ].join('\n')
+      );
+      return;
+    }
+
+    res.send(
+      [
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /admin',
+        'Disallow: /api',
+        'Disallow: /dashboard',
+        'Disallow: /saved',
+        'Disallow: /account',
+        'Disallow: /profile',
+        'Disallow: /login',
+        'Disallow: /signup',
+        'Disallow: /forgot-password',
+        'Disallow: /reset-password',
+        'Disallow: /verify-email',
+        'Disallow: /auth/',
+        '',
+        'Sitemap: https://opportunityforus.tech/sitemap.xml',
+        '',
+      ].join('\n')
+    );
+  });
+
+  // Dynamic XML Sitemap (lists all public pages and non-SAMPLE published /opportunities/:slug)
   app.get('/sitemap.xml', async (req: Request, res: Response) => {
     try {
       const origin = getSiteOrigin(req);
       const slugs = await queryPublishedSlugsForSitemap();
-      const staticUrls = [
-        { loc: `${origin}/`, priority: '1.0' },
-        { loc: `${origin}/explore`, priority: '0.9' },
-      ];
-
       const xmlEntries = [
-        ...staticUrls.map(
+        ...SITEMAP_PUBLIC_PATHS.map(
           (entry) =>
-            `  <url>\n    <loc>${escapeXml(entry.loc)}</loc>\n    <priority>${entry.priority}</priority>\n  </url>`
+            `  <url>\n    <loc>${escapeXml(`${origin}${entry.path}`)}</loc>\n    <priority>${entry.priority}</priority>\n  </url>`
         ),
         ...slugs.map((item) => {
           const lastmod = item.updated_at
@@ -633,99 +810,53 @@ async function startServer() {
     }
   });
 
-  if (!isProduction) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
+  const renderHtmlForRequest = async (
+    req: Request,
+    res: Response,
+    templateHtml: string,
+    transformHtml?: (html: string) => Promise<string>
+  ) => {
+    const indexingOn = isSiteIndexingEnabled();
+    const pathname = normalizePathname(req.path);
+    const origin = getSiteOrigin(req);
 
-    // Server-delivered SEO for /opportunities/:slug and /explore in development
-    app.get('/opportunities/:slug', async (req: Request, res: Response, next) => {
-      try {
-        const templatePath = path.resolve(__dirname, 'index.html');
-        let html = fs.readFileSync(templatePath, 'utf-8');
-        const slug = Array.isArray(req.params.slug)
-          ? req.params.slug[0]
-          : req.params.slug;
-        const opp = await queryOpportunityBySlug(slug ?? '').catch(() => null);
-        const origin = getSiteOrigin(req);
-        const meta = opp
-          ? {
-              title: `${opp.title} — OpportunityForUs (OFU)`,
-              description: opp.summary,
-              canonicalUrl: `${origin}/opportunities/${opp.slug}`,
-            }
-          : {
-              title: 'Opportunity not found — OpportunityForUs (OFU)',
-              description:
-                'This opportunity could not be found or is no longer published on OpportunityForUs.',
-              canonicalUrl: `${origin}${req.originalUrl}`,
-            };
+    // 1. Admin routes: permanently noindex + no-store
+    if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+      res.setHeader('Cache-Control', 'no-store');
+      let html = injectPageSeo(templateHtml, {
+        title: 'Admin — OpportunityForUs (OFU)',
+        description: 'Restricted staff workspace.',
+        canonicalUrl: `${origin}/admin`,
+      });
+      html = applyRobotsPolicy(html, res, false);
+      if (transformHtml) html = await transformHtml(html);
+      res.status(200).setHeader('Content-Type', 'text/html').send(html);
+      return;
+    }
 
-        html = injectPageSeo(html, meta);
-        html = await vite.transformIndexHtml(req.originalUrl, html);
-        res.status(opp ? 200 : 404).setHeader('Content-Type', 'text/html').end(html);
-      } catch (e) {
-        next(e);
-      }
-    });
-
-    app.get('/explore', async (req: Request, res: Response, next) => {
-      try {
-        const templatePath = path.resolve(__dirname, 'index.html');
-        let html = fs.readFileSync(templatePath, 'utf-8');
-        const origin = getSiteOrigin(req);
-        html = injectPageSeo(html, {
-          title: 'Explore Opportunities — OpportunityForUs (OFU)',
-          description:
-            'Search and filter opportunities across skilled trades, agriculture, education, work, funding, creative industries, business, and community impact.',
-          canonicalUrl: `${origin}/explore`,
-        });
-        html = await vite.transformIndexHtml(req.originalUrl, html);
-        res.status(200).setHeader('Content-Type', 'text/html').end(html);
-      } catch (e) {
-        next(e);
-      }
-    });
-
-    app.get('/admin*', async (req: Request, res: Response, next) => {
-      try {
-        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    // 2. Private/auth routes: permanently noindex
+    if (isPrivatePath(pathname)) {
+      if (
+        pathname.startsWith('/dashboard') ||
+        pathname.startsWith('/saved') ||
+        pathname.startsWith('/account') ||
+        pathname.startsWith('/profile') ||
+        pathname.startsWith('/auth')
+      ) {
         res.setHeader('Cache-Control', 'no-store');
-        const templatePath = path.resolve(__dirname, 'index.html');
-        let html = fs.readFileSync(templatePath, 'utf-8');
-        const origin = getSiteOrigin(req);
-        html = injectPageSeo(html, {
-          title: 'Admin — OpportunityForUs (OFU)',
-          description: 'Restricted staff workspace.',
-          canonicalUrl: `${origin}/admin`,
-        });
-        html = await vite.transformIndexHtml(req.originalUrl, html);
-        res.status(200).setHeader('Content-Type', 'text/html').end(html);
-      } catch (e) {
-        next(e);
       }
-    });
+      let html = applyRobotsPolicy(templateHtml, res, false);
+      if (transformHtml) html = await transformHtml(html);
+      res.status(200).setHeader('Content-Type', 'text/html').send(html);
+      return;
+    }
 
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    const distIndexPath = path.join(distDir, 'index.html');
-
-    app.use(express.static(distDir, { index: false }));
-
-    app.get('/opportunities/:slug', async (req: Request, res: Response) => {
-      if (!fs.existsSync(distIndexPath)) {
-        res.status(404).send('Not found');
-        return;
-      }
-      let html = fs.readFileSync(distIndexPath, 'utf-8');
-      const slug = Array.isArray(req.params.slug)
-        ? req.params.slug[0]
-        : req.params.slug;
-      const opp = await queryOpportunityBySlug(slug ?? '').catch(() => null);
-      const origin = getSiteOrigin(req);
+    // 3. Opportunity details: indexable ONLY when published, NOT is_sample, and SITE_INDEXING is on
+    const oppMatch = pathname.match(/^\/opportunities\/([^/]+)$/);
+    if (oppMatch) {
+      const slug = decodeURIComponent(oppMatch[1]);
+      const opp = await queryOpportunityBySlug(slug).catch(() => null);
+      const allowIndex = indexingOn && Boolean(opp) && !opp?.is_sample;
       const meta = opp
         ? {
             title: `${opp.title} — OpportunityForUs (OFU)`,
@@ -736,51 +867,113 @@ async function startServer() {
             title: 'Opportunity not found — OpportunityForUs (OFU)',
             description:
               'This opportunity could not be found or is no longer published on OpportunityForUs.',
-            canonicalUrl: `${origin}${req.originalUrl}`,
+            canonicalUrl: `${origin}${pathname}`,
           };
+      let html = injectPageSeo(templateHtml, meta);
+      html = applyRobotsPolicy(html, res, allowIndex);
+      if (transformHtml) html = await transformHtml(html);
+      res
+        .status(opp ? 200 : 404)
+        .setHeader('Content-Type', 'text/html')
+        .send(html);
+      return;
+    }
 
-      html = injectPageSeo(html, meta);
-      res.status(opp ? 200 : 404).setHeader('Content-Type', 'text/html').send(html);
-    });
-
-    app.get('/explore', (req: Request, res: Response) => {
-      if (!fs.existsSync(distIndexPath)) {
-        res.status(404).send('Not found');
-        return;
-      }
-      let html = fs.readFileSync(distIndexPath, 'utf-8');
-      const origin = getSiteOrigin(req);
-      html = injectPageSeo(html, {
-        title: 'Explore Opportunities — OpportunityForUs (OFU)',
+    // 4. Category route (/categories/:slug)
+    if (/^\/categories\/[^/]+$/.test(pathname)) {
+      let html = injectPageSeo(templateHtml, {
+        title: 'Explore Category — OpportunityForUs (OFU)',
         description:
-          'Search and filter opportunities across skilled trades, agriculture, education, work, funding, creative industries, business, and community impact.',
-        canonicalUrl: `${origin}/explore`,
+          'Browse published opportunities by category on OpportunityForUs.',
+        canonicalUrl: `${origin}${pathname}`,
       });
+      html = applyRobotsPolicy(html, res, indexingOn);
+      if (transformHtml) html = await transformHtml(html);
       res.status(200).setHeader('Content-Type', 'text/html').send(html);
+      return;
+    }
+
+    // 5. Known public static pages
+    const publicMeta = PUBLIC_PAGE_META[pathname];
+    if (publicMeta) {
+      let html = injectPageSeo(templateHtml, {
+        title: publicMeta.title,
+        description: publicMeta.description,
+        canonicalUrl: `${origin}${publicMeta.canonicalPath}`,
+      });
+      html = applyRobotsPolicy(html, res, indexingOn);
+      if (transformHtml) html = await transformHtml(html);
+      res.status(200).setHeader('Content-Type', 'text/html').send(html);
+      return;
+    }
+
+    // 6. Unknown routes stay noindex
+    let html = applyRobotsPolicy(templateHtml, res, false);
+    if (transformHtml) html = await transformHtml(html);
+    res.status(200).setHeader('Content-Type', 'text/html').send(html);
+  };
+
+  if (!isProduction) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
     });
 
-    app.get('/admin*', (req: Request, res: Response) => {
-      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      res.setHeader('Cache-Control', 'no-store');
+    app.get('*', async (req: Request, res: Response, next) => {
+      // Let Vite handle module/asset requests and let API/robots/sitemap fall through
+      const p = req.path;
+      const acceptsHtml = req.headers.accept?.includes('text/html');
+      const isAssetLike =
+        p.startsWith('/@') ||
+        p.startsWith('/src/') ||
+        p.startsWith('/node_modules/') ||
+        /\.[a-zA-Z0-9]+$/.test(p);
+
+      if (
+        p.startsWith('/api/') ||
+        p === '/robots.txt' ||
+        p === '/sitemap.xml' ||
+        isAssetLike ||
+        !acceptsHtml
+      ) {
+        next();
+        return;
+      }
+
+      try {
+        const templatePath = path.resolve(__dirname, 'index.html');
+        const rawHtml = fs.readFileSync(templatePath, 'utf-8');
+        await renderHtmlForRequest(req, res, rawHtml, (html) =>
+          vite.transformIndexHtml(req.originalUrl, html)
+        );
+      } catch (e) {
+        next(e);
+      }
+    });
+
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(__dirname, 'dist');
+    const distIndexPath = path.join(distDir, 'index.html');
+
+    // Note: /robots.txt is already handled dynamically above before static files
+    app.use(express.static(distDir, { index: false }));
+
+    app.get('*', async (req: Request, res: Response, next) => {
+      if (req.path.startsWith('/api/')) {
+        next();
+        return;
+      }
       if (!fs.existsSync(distIndexPath)) {
         res.status(404).send('Not found');
         return;
       }
-      let html = fs.readFileSync(distIndexPath, 'utf-8');
-      const origin = getSiteOrigin(req);
-      html = injectPageSeo(html, {
-        title: 'Admin — OpportunityForUs (OFU)',
-        description: 'Restricted staff workspace.',
-        canonicalUrl: `${origin}/admin`,
-      });
-      res.status(200).setHeader('Content-Type', 'text/html').send(html);
-    });
-
-    app.get('*', (_req: Request, res: Response) => {
-      if (fs.existsSync(distIndexPath)) {
-        res.sendFile(distIndexPath);
-      } else {
-        res.status(404).send('Not found');
+      try {
+        const rawHtml = fs.readFileSync(distIndexPath, 'utf-8');
+        await renderHtmlForRequest(req, res, rawHtml);
+      } catch (e) {
+        next(e);
       }
     });
   }
