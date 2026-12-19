@@ -43,6 +43,7 @@ export interface AdminOrganisation {
   country: string | null;
   is_sample: boolean;
   created_at: string;
+  listing_count?: number;
 }
 
 export interface AdminCategory {
@@ -107,7 +108,7 @@ export interface AdminOpportunityRow {
 
 export interface AdminReportRow {
   id: string;
-  opportunity_id: string;
+  opportunity_id: string | null;
   reporter_id: string | null;
   reason: string;
   details: string;
@@ -117,6 +118,10 @@ export interface AdminReportRow {
   opportunity_title: string | null;
   opportunity_slug: string | null;
   opportunity_status: OpportunityStatus | null;
+  listing_deleted?: boolean;
+  deleted_opportunity_title?: string | null;
+  deleted_opportunity_slug?: string | null;
+  listing_deleted_at?: string | null;
 }
 
 export interface AdminModerationLogRow {
@@ -129,6 +134,7 @@ export interface AdminModerationLogRow {
   target_id: string;
   reason: string | null;
   evidence_reference: string | null;
+  metadata?: Record<string, unknown> | null;
   created_at: string;
 }
 

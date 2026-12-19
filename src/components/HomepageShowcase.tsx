@@ -100,59 +100,50 @@ export function HeroFloatingCards({
   return (
     <div
       aria-label="Popular opportunity pathways"
-      className="ofu-hero-showcase grid grid-cols-2 gap-3.5 sm:gap-4"
+      className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4"
     >
       {SHOWCASE_CARDS.map((card, index) => {
         const Icon = card.Icon;
-        const offsetClass =
-          index === 1
-            ? 'lg:translate-y-5'
-            : index === 2
-              ? 'lg:-translate-y-1'
-              : index === 3
-                ? 'lg:translate-y-4'
-                : '';
 
         return (
-          <div key={card.id} className={offsetClass}>
-            <div
-              style={
-                entered ? { animationDelay: `${180 + index * 80}ms` } : undefined
-              }
-              className={`h-full ${
-                entered ? 'ofu-hero-card-land' : 'ofu-hero-pending'
-              }`}
+          <div
+            key={card.id}
+            style={
+              entered ? { animationDelay: `${200 + index * 65}ms` } : undefined
+            }
+            className={`h-full ${
+              entered ? 'ofu-hero-card-land' : 'ofu-hero-pending'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => onNavigate(card.href)}
+              className="ofu-home-card-tap group flex h-full w-full items-start gap-3.5 rounded-[var(--radius-card)] border border-white/15 bg-white/95 p-4 text-left shadow-[0_14px_30px_-18px_rgba(0,0,0,0.4)] hover:bg-white cursor-pointer"
             >
-              <button
-                type="button"
-                onClick={() => onNavigate(card.href)}
-                className={`${card.floatClass} ofu-home-card-tap group flex h-full w-full flex-col justify-between rounded-[var(--radius-card)] border border-white/15 bg-white p-4 sm:p-5 text-left shadow-[0_20px_40px_-20px_rgba(0,0,0,0.45)] cursor-pointer`}
+              <span
+                className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] ${card.iconBg}`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span
-                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] ${card.iconBg}`}
-                  >
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-[#4B6CB7]">
+                    {card.label}
+                  </p>
                   <ArrowUpRight
                     className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#0B1F44]"
                     aria-hidden="true"
                   />
                 </div>
-
-                <div className="mt-4 space-y-1">
-                  <p className="text-xs font-semibold text-[#4B6CB7]">
-                    {card.label}
-                  </p>
-                  <p className="font-display text-sm sm:text-[15px] font-bold leading-snug text-[#0B1F44]">
-                    {card.title}
-                  </p>
-                  <p className="text-xs leading-snug text-ink-muted">
-                    {card.meta}
-                  </p>
-                </div>
-              </button>
-            </div>
+                <p className="font-display text-sm font-bold leading-snug text-[#0B1F44]">
+                  {card.title}
+                </p>
+                <p className="text-xs leading-snug text-ink-muted">
+                  {card.meta}
+                </p>
+              </div>
+            </button>
           </div>
         );
       })}

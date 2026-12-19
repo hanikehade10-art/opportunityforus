@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { CheckCircle2, Plus, ShieldCheck, X } from 'lucide-react';
+import { CheckCircle2, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
 import {
   AdminCategory,
   AdminOpportunityRow,
@@ -22,6 +22,7 @@ interface AdminListingFormProps {
   onOrganisationCreated: (org: AdminOrganisation) => void;
   onSaved: (message: string) => void;
   onCancel: () => void;
+  onRequestDelete?: (item: AdminOpportunityRow) => void;
 }
 
 const COMMON_TIMEZONES = [
@@ -87,6 +88,7 @@ export function AdminListingForm({
   onOrganisationCreated,
   onSaved,
   onCancel,
+  onRequestDelete,
 }: AdminListingFormProps) {
   const isEditing = Boolean(initialItem);
   const isAdmin = role === 'admin';
@@ -934,22 +936,36 @@ export function AdminListingForm({
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 pt-2">
-        <button
-          type="submit"
-          disabled={saving}
-          className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-60 cursor-pointer"
-        >
-          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-          <span>{saving ? 'Saving...' : isEditing ? 'Save changes' : 'Create listing'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-sm font-semibold text-primary hover:border-primary/40 cursor-pointer"
-        >
-          Cancel
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            disabled={saving}
+            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-60 cursor-pointer"
+          >
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            <span>{saving ? 'Saving...' : isEditing ? 'Save changes' : 'Create listing'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onCancel}
+            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-sm font-semibold text-primary hover:border-primary/40 cursor-pointer"
+          >
+            Cancel
+          </button>
+        </div>
+
+        {isAdmin && isEditing && initialItem && onRequestDelete && (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => onRequestDelete(initialItem)}
+            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-red-300 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-900 hover:bg-red-100 disabled:opacity-60 cursor-pointer"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            <span>Delete</span>
+          </button>
+        )}
       </div>
     </form>
   );

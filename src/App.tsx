@@ -60,6 +60,11 @@ import {
   LiveCountersStrip,
 } from './components/HomepageShowcase';
 import {
+  CategoryPhotoBento,
+  EditorialPhoto,
+  HOMEPAGE_PHOTOS,
+} from './components/EditorialPhoto';
+import {
   HomepageFaqSection,
   HomepageIntroPreloader,
   ScrollProgressTimeline,
@@ -706,11 +711,11 @@ export default function App() {
             {/* 2. Monumental Midnight Navy Hero */}
             <section
               aria-labelledby="hero-heading"
-              className="surface-primary ofu-navy-grid text-white pt-24 pb-14 sm:pt-28 sm:pb-20 lg:pt-32 lg:pb-24 overflow-x-clip"
+              className="surface-primary ofu-navy-grid text-white pt-24 pb-12 sm:pt-28 sm:pb-16 lg:pt-32 lg:pb-20 overflow-x-clip"
             >
-              <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-                <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
-                  <div className="lg:col-span-7 space-y-6">
+              <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10 lg:space-y-12">
+                <div className="grid gap-8 lg:grid-cols-12 lg:items-stretch lg:gap-10">
+                  <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
                     <p
                       className={`text-sm font-medium text-slate-200 flex items-center gap-2.5 ${
                         heroEntered ? 'ofu-hero-eyebrow-enter' : 'ofu-hero-pending'
@@ -818,14 +823,33 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Right column pathway cards */}
-                  <div className="lg:col-span-5 lg:pb-4">
-                    <HeroFloatingCards
-                      onNavigate={navigate}
-                      entered={heroEntered}
-                    />
+                  {/* Right column: Featured editorial hero photograph */}
+                  <div
+                    className={`lg:col-span-6 flex flex-col ${
+                      heroEntered ? 'ofu-hero-card-land' : 'ofu-hero-pending'
+                    }`}
+                  >
+                    <div className="relative flex-1 min-h-[260px] sm:min-h-[340px] lg:min-h-[420px] rounded-2xl overflow-hidden border border-white/15 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)] bg-[#071633]">
+                      <EditorialPhoto
+                        src={HOMEPAGE_PHOTOS.hero.src}
+                        alt={HOMEPAGE_PHOTOS.hero.alt}
+                        priority
+                        fallbackLabel="OpportunityForUs"
+                        className="absolute inset-0 h-full w-full"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#0B1F44]/75 via-[#0B1F44]/25 to-transparent"
+                      />
+                    </div>
                   </div>
                 </div>
+
+                {/* Balanced 4-column opportunity pathways strip below hero split */}
+                <HeroFloatingCards
+                  onNavigate={navigate}
+                  entered={heroEntered}
+                />
               </div>
             </section>
 
@@ -869,6 +893,8 @@ export default function App() {
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                   </a>
                 </div>
+
+                <CategoryPhotoBento onNavigate={navigate} />
 
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {displayCategories.map((category, idx) => (
@@ -1125,6 +1151,14 @@ export default function App() {
                       checks supporting evidence. Payment or automated scripts
                       can never mark a listing verified.
                     </p>
+                    <div className="pt-2">
+                      <EditorialPhoto
+                        src={HOMEPAGE_PHOTOS.trust.src}
+                        alt={HOMEPAGE_PHOTOS.trust.alt}
+                        fallbackLabel="Community mentorship & human review"
+                        className="aspect-[4/3] w-full rounded-2xl border border-hairline shadow-[0_12px_30px_-18px_rgba(11,31,68,0.25)]"
+                      />
+                    </div>
                   </div>
 
                   <div className="lg:col-span-7 grid gap-4 sm:grid-cols-2">

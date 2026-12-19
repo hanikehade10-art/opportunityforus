@@ -121,14 +121,23 @@ export function AdminReportsPanel({
                     <span className="rounded-[var(--radius-control)] border border-hairline bg-canvas px-2 py-0.5 text-xs font-semibold text-primary">
                       {REPORT_STATUS_LABELS[rep.status]}
                     </span>
+                    {rep.listing_deleted && (
+                      <span className="rounded-[var(--radius-control)] border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-900">
+                        Listing deleted
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-ink-muted">
                     Reported {formatShortDate(rep.created_at)}
-                    {rep.opportunity_title ? ` · ${rep.opportunity_title}` : ''}
+                    {rep.deleted_opportunity_title || rep.opportunity_title
+                      ? ` · ${rep.deleted_opportunity_title || rep.opportunity_title}`
+                      : rep.listing_deleted
+                        ? ' · Deleted listing'
+                        : ''}
                   </p>
                 </div>
 
-                {rep.opportunity_slug && (
+                {rep.opportunity_slug && !rep.listing_deleted && (
                   <button
                     type="button"
                     onClick={() => onNavigate(`/opportunities/${rep.opportunity_slug}`)}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Building2,
   CheckCircle2,
   ExternalLink,
   Flag,
@@ -17,8 +18,10 @@ import { ProtectedRouteGate } from '../components/ProtectedRouteGate';
 import { AdminListingForm } from '../components/admin/AdminListingForm';
 import { AdminReportsPanel } from '../components/admin/AdminReportsPanel';
 import { AdminTaxonomyPanel } from '../components/admin/AdminTaxonomyPanel';
+import { AdminOrganisationsPanel } from '../components/admin/AdminOrganisationsPanel';
 import { AdminModerationLogPanel } from '../components/admin/AdminModerationLogPanel';
 import { AdminSampleDataPanel } from '../components/admin/AdminSampleDataPanel';
+import { AdminDeleteConfirmModal } from '../components/admin/AdminDeleteConfirmModal';
 import { useAuth } from '../context/AuthContext';
 import { adminFetch } from '../lib/adminClient';
 import {
@@ -40,7 +43,7 @@ interface AdminPageProps {
   onNavigate: (path: string) => void;
 }
 
-type AdminTab = 'listings' | 'reports' | 'taxonomy' | 'log' | 'sample';
+type AdminTab = 'listings' | 'organisations' | 'reports' | 'taxonomy' | 'log' | 'sample';
 
 function formatStatusBadge(status: OpportunityStatus): string {
   switch (status) {
@@ -76,6 +79,10 @@ export function AdminPage({
   const [editingItem, setEditingItem] = useState<AdminOpportunityRow | null>(null);
   const [creatingNew, setCreatingNew] = useState(false);
   const [quickBusyId, setQuickBusyId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [deleteTargets, setDeleteTargets] = useState<AdminOpportunityRow[] | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Taxonomy & organisations
   const [categories, setCategories] = useState<AdminCategory[]>([]);
@@ -167,6 +174,7 @@ export function AdminPage({
     setListingsLoading(false);
     if (res.ok && res.data) {
       setListings(res.data.items);
+      setSelectedIds(new Set());
     } else {
       setPageError(res.error || 'Could not load listings.');
     }
@@ -249,6 +257,144 @@ export function AdminPage({
       return;
     }
     flashNotice(`“${item.title}” is now ${formatStatusBadge(status).toLowerCase()}.`);
+    void loadListings();
+    void loadOverview();
+    if (isAdmin) void loadSampleStatus();
+  };
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const allShownSelected =
+    listings.length > 0 && listings.every((item) => selectedIds.has(item.id));
+
+  const toggleSelectAllShown = () => {
+    if (allShownSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(listings.map((item) => item.id)));
+    }
+  };
+
+  const selectedListings = listings.filter((item) => selectedIds.has(item.id));
+
+  const openDeleteModal = (targets: AdminOpportunityRow[]) => {
+    if (!isAdmin || targets.length === 0) return;
+    setDeleteError(null);
+    setDeleteTargets(targets);
+  };
+
+  const handleConfirmDeleteListings = async (reason: string) => {
+    if (!accessToken || !deleteTargets || deleteTargets.length === 0) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
+
+    if (deleteTargets.length === 1) {
+      const target = deleteTargets[0];
+      const res = await adminFetch<{ deletedId: string; title: string }>(
+        `/api/admin/opportunities/${target.id}`,
+        accessToken,
+        {
+          method: 'DELETE',
+          body: { confirmText: 'DELETE', reason },
+        }
+      );
+      setDeleteBusy(false);
+      if (!res.ok) {
+        setDeleteError(res.error || 'Could not delete this listing.');
+        return;
+      }
+      const deletedTitle = target.title;
+      if (editingItem?.id === target.id) {
+        setEditingItem(null);
+        setCreatingNew(false);
+      }
+      setDeleteTargets(null);
+      setSelectedIds(new Set());
+      flashNotice(`Permanently deleted “${deletedTitle}”.`);
+    } else {
+      const ids = deleteTargets.map((item) => item.id);
+      const res = await adminFetch<{ deletedCount: number; deletedIds: string[] }>(
+        '/api/admin/opportunities/bulk-delete',
+        accessToken,
+        {
+          method: 'POST',
+          body: { ids, confirmText: 'DELETE', reason },
+        }
+      );
+      setDeleteBusy(false);
+      if (!res.ok || !res.data) {
+        setDeleteError(res.error || 'Could not delete the selected listings.');
+        return;
+      }
+      const count = res.data.deletedCount;
+      setDeleteTargets(null);
+      setSelectedIds(new Set());
+      flashNotice(`Permanently deleted ${count} ${count === 1 ? 'listing' : 'listings'}.`);
+    }
+
+    void loadListings();
+    void loadOverview();
+    void loadReports();
+    void loadTaxonomyAndOrgs();
+    if (isAdmin) {
+      void loadSampleStatus();
+      void loadLogs();
+    }
+  };
+
+  const handleArchiveInstead = async () => {
+    if (!accessToken || !deleteTargets || deleteTargets.length === 0) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
+
+    let archivedCount = 0;
+    for (const target of deleteTargets) {
+      if (target.status === 'archived') continue;
+      const res = await adminFetch(
+        `/api/admin/opportunities/${target.id}/status`,
+        accessToken,
+        {
+          method: 'PATCH',
+          body: {
+            status: 'archived',
+            reason: 'Archived instead of permanent deletion',
+          },
+        }
+      );
+      if (!res.ok) {
+        setDeleteBusy(false);
+        setDeleteError(res.error || 'Could not archive one or more listings.');
+        return;
+      }
+      archivedCount += 1;
+    }
+
+    setDeleteBusy(false);
+    const wasSingle = deleteTargets.length === 1;
+    const singleTitle = deleteTargets[0]?.title ?? '';
+    setDeleteTargets(null);
+    setSelectedIds(new Set());
+    if (editingItem && deleteTargets.some((t) => t.id === editingItem.id)) {
+      setEditingItem(null);
+      setCreatingNew(false);
+    }
+    flashNotice(
+      wasSingle
+        ? `Archived “${singleTitle}” instead of deleting it.`
+        : archivedCount > 0
+          ? `Archived ${archivedCount} ${archivedCount === 1 ? 'listing' : 'listings'} instead of deleting.`
+          : 'Selected listings are already archived.'
+    );
     void loadListings();
     void loadOverview();
     if (isAdmin) void loadSampleStatus();
@@ -442,6 +588,19 @@ export function AdminPage({
 
             <button
               type="button"
+              onClick={() => setTab('organisations')}
+              className={`ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold cursor-pointer ${
+                tab === 'organisations'
+                  ? 'border-primary bg-primary text-surface-white'
+                  : 'border-hairline bg-card text-primary hover:bg-surface-white'
+              }`}
+            >
+              <Building2 className="h-4 w-4" aria-hidden="true" />
+              <span>Organisations</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setTab('taxonomy')}
               className={`ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold cursor-pointer ${
                 tab === 'taxonomy'
@@ -511,6 +670,9 @@ export function AdminPage({
                   void loadOverview();
                   if (isAdmin) void loadSampleStatus();
                 }}
+                onRequestDelete={
+                  isAdmin ? (item) => openDeleteModal([item]) : undefined
+                }
               />
             ) : (
               <div className="space-y-4">
@@ -568,38 +730,97 @@ export function AdminPage({
                   </div>
                 ) : (
                   <div className="space-y-3">
+                    {isAdmin && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-hairline bg-card px-4 py-2.5">
+                        <label className="inline-flex items-center gap-2 text-xs font-semibold text-primary cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={allShownSelected}
+                            onChange={toggleSelectAllShown}
+                            className="h-4 w-4 accent-primary cursor-pointer"
+                          />
+                          <span>
+                            {allShownSelected
+                              ? `All ${listings.length} shown selected`
+                              : `Select all shown (${listings.length})`}
+                          </span>
+                        </label>
+
+                        {selectedListings.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-medium text-ink-muted">
+                              {selectedListings.length} selected
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => openDeleteModal(selectedListings)}
+                              className="ofu-btn-interactive inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-red-300 bg-red-50 px-3 text-xs font-semibold text-red-900 hover:bg-red-100 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>
+                                Delete {selectedListings.length}{' '}
+                                {selectedListings.length === 1 ? 'listing' : 'listings'}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedIds(new Set())}
+                              className="min-h-9 px-2 text-xs font-semibold text-ink-muted hover:text-primary cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {listings.map((item) => (
                       <article
                         key={item.id}
-                        className="ofu-card-enter rounded-[var(--radius-card)] border border-hairline bg-card p-4 sm:p-5 space-y-3"
+                        className={`ofu-card-enter rounded-[var(--radius-card)] border bg-card p-4 sm:p-5 space-y-3 ${
+                          isAdmin && selectedIds.has(item.id)
+                            ? 'border-red-300 ring-1 ring-red-200'
+                            : 'border-hairline'
+                        }`}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="space-y-1 min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-[var(--radius-control)] border border-primary/25 bg-canvas px-2 py-0.5 text-xs font-semibold text-primary">
-                                {formatStatusBadge(item.status)}
-                              </span>
-                              {item.is_verified && (
-                                <span className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-verified bg-verified-surface px-2 py-0.5 text-xs font-bold text-primary">
-                                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                                  Verified
+                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                            {isAdmin && (
+                              <input
+                                type="checkbox"
+                                checked={selectedIds.has(item.id)}
+                                onChange={() => toggleSelected(item.id)}
+                                aria-label={`Select ${item.title}`}
+                                className="mt-1 h-4 w-4 shrink-0 accent-primary cursor-pointer"
+                              />
+                            )}
+                            <div className="space-y-1 min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="rounded-[var(--radius-control)] border border-primary/25 bg-canvas px-2 py-0.5 text-xs font-semibold text-primary">
+                                  {formatStatusBadge(item.status)}
                                 </span>
-                              )}
-                              {item.is_sample && (
-                                <span className="rounded-[var(--radius-control)] border border-hairline bg-surface-white px-2 py-0.5 text-xs font-bold text-ink">
-                                  SAMPLE
-                                </span>
-                              )}
-                            </div>
+                                {item.is_verified && (
+                                  <span className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-verified bg-verified-surface px-2 py-0.5 text-xs font-bold text-primary">
+                                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                    Verified
+                                  </span>
+                                )}
+                                {item.is_sample && (
+                                  <span className="rounded-[var(--radius-control)] border border-hairline bg-surface-white px-2 py-0.5 text-xs font-bold text-ink">
+                                    SAMPLE
+                                  </span>
+                                )}
+                              </div>
 
-                            <h2 className="font-sans text-base font-semibold text-primary leading-snug">
-                              {item.title}
-                            </h2>
-                            <p className="text-xs text-ink-muted">
-                              {item.organisation_name ?? 'Organisation'} ·{' '}
-                              {item.category_name ?? 'Category'} · Updated{' '}
-                              {formatShortDate(item.updated_at)}
-                            </p>
+                              <h2 className="font-sans text-base font-semibold text-primary leading-snug">
+                                {item.title}
+                              </h2>
+                              <p className="text-xs text-ink-muted">
+                                {item.organisation_name ?? 'Organisation'} ·{' '}
+                                {item.category_name ?? 'Category'} · Updated{' '}
+                                {formatShortDate(item.updated_at)}
+                              </p>
+                            </div>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -622,6 +843,16 @@ export function AdminPage({
                               >
                                 <span>View</span>
                                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            )}
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => openDeleteModal([item])}
+                                className="ofu-btn-interactive inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-red-300 bg-red-50 px-3 text-xs font-semibold text-red-900 hover:bg-red-100 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Delete</span>
                               </button>
                             )}
                           </div>
@@ -691,6 +922,21 @@ export function AdminPage({
             />
           )}
 
+          {tab === 'organisations' && (
+            <AdminOrganisationsPanel
+              role={role === 'admin' ? 'admin' : 'moderator'}
+              accessToken={accessToken}
+              organisations={organisations}
+              loading={taxonomyLoading}
+              onUpdated={(message) => {
+                flashNotice(message);
+                void loadTaxonomyAndOrgs();
+                void loadOverview();
+                if (isAdmin) void loadLogs();
+              }}
+            />
+          )}
+
           {tab === 'taxonomy' && (
             <AdminTaxonomyPanel
               role={role === 'admin' ? 'admin' : 'moderator'}
@@ -726,6 +972,22 @@ export function AdminPage({
         </div>
         </div>
       )}
+
+      <AdminDeleteConfirmModal
+        open={Boolean(deleteTargets && deleteTargets.length > 0)}
+        mode={deleteTargets && deleteTargets.length > 1 ? 'bulk-listings' : 'single-listing'}
+        titles={(deleteTargets ?? []).map((item) => item.title)}
+        busy={deleteBusy}
+        errorMsg={deleteError}
+        onCancel={() => {
+          if (!deleteBusy) {
+            setDeleteTargets(null);
+            setDeleteError(null);
+          }
+        }}
+        onConfirmDelete={(reason) => void handleConfirmDeleteListings(reason)}
+        onArchiveInstead={() => void handleArchiveInstead()}
+      />
     </ProtectedRouteGate>
   );
 }

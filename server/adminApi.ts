@@ -165,6 +165,18 @@ function parseUuidArray(val: unknown): string[] {
   );
 }
 
+function isMissingColumnError(
+  error: { code?: string; message?: string; details?: string } | null,
+  columnHint: string
+): boolean {
+  if (!error) return false;
+  const msg = `${error.message ?? ''} ${error.details ?? ''}`.toLowerCase();
+  return (
+    (error.code === '42703' || error.code === 'PGRST204') &&
+    msg.includes(columnHint.toLowerCase())
+  );
+}
+
 async function writeModerationLog(
   accessToken: string,
   entry: {
@@ -174,12 +186,13 @@ async function writeModerationLog(
     targetId: string;
     reason?: string | null;
     evidenceReference?: string | null;
+    metadata?: Record<string, unknown> | null;
   }
 ): Promise<void> {
   const userClient = createSupabaseUserClient(accessToken);
   if (!userClient) return;
 
-  await userClient.from('moderation_log').insert({
+  const basePayload = {
     actor_id: entry.actorId,
     action: entry.action,
     target_type: entry.targetType,
@@ -188,7 +201,20 @@ async function writeModerationLog(
     evidence_reference: entry.evidenceReference?.trim()
       ? entry.evidenceReference.trim().slice(0, 500)
       : null,
-  });
+  };
+
+  if (entry.metadata && Object.keys(entry.metadata).length > 0) {
+    const { error } = await userClient.from('moderation_log').insert({
+      ...basePayload,
+      metadata: entry.metadata,
+    });
+    if (!error) return;
+    if (!isMissingColumnError(error, 'metadata')) {
+      return;
+    }
+  }
+
+  await userClient.from('moderation_log').insert(basePayload);
 }
 
 function buildVerificationEvidenceText(body: Record<string, unknown>): {
@@ -480,12 +506,15 @@ export async function listAdminOrganisations(
     };
   }
 
-  const { data, error } = await client
-    .from('organisations')
-    .select('id, name, description, website, contact_email, country, is_sample, created_at')
-    .order('name', { ascending: true });
+  const [orgsRes, oppsRes] = await Promise.all([
+    client
+      .from('organisations')
+      .select('id, name, description, website, contact_email, country, is_sample, created_at')
+      .order('name', { ascending: true }),
+    client.from('opportunities').select('organisation_id'),
+  ]);
 
-  if (error) {
+  if (orgsRes.error) {
     return {
       ok: false,
       status: 503,
@@ -494,7 +523,18 @@ export async function listAdminOrganisations(
     };
   }
 
-  return { ok: true, data: { items: (data ?? []) as AdminOrganisation[] } };
+  const countMap = new Map<string, number>();
+  for (const row of (oppsRes.data ?? []) as Array<{ organisation_id: string | null }>) {
+    if (!row.organisation_id) continue;
+    countMap.set(row.organisation_id, (countMap.get(row.organisation_id) ?? 0) + 1);
+  }
+
+  const items: AdminOrganisation[] = ((orgsRes.data ?? []) as AdminOrganisation[]).map((org) => ({
+    ...org,
+    listing_count: countMap.get(org.id) ?? 0,
+  }));
+
+  return { ok: true, data: { items } };
 }
 
 export async function createAdminOrganisation(
@@ -1182,22 +1222,39 @@ export async function listAdminReports(
   const statusFilter =
     typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : '';
 
-  let query = client
-    .from('reports')
-    .select(
+  const buildQuery = (withDeletedFields: boolean) => {
+    const selectFields = withDeletedFields
+      ? `
+        id, opportunity_id, reporter_id, reason, details, status, outcome, created_at,
+        deleted_opportunity_title, deleted_opportunity_slug, listing_deleted, listing_deleted_at,
+        opportunities ( title, slug, status )
       `
-      id, opportunity_id, reporter_id, reason, details, status, outcome, created_at,
-      opportunities ( title, slug, status )
-    `
-    )
-    .order('created_at', { ascending: false })
-    .limit(200);
+      : `
+        id, opportunity_id, reporter_id, reason, details, status, outcome, created_at,
+        opportunities ( title, slug, status )
+      `;
+    let q = client
+      .from('reports')
+      .select(selectFields)
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (statusFilter && VALID_REPORT_STATUSES.has(statusFilter as ReportStatus)) {
+      q = q.eq('status', statusFilter);
+    }
+    return q;
+  };
 
-  if (statusFilter && VALID_REPORT_STATUSES.has(statusFilter as ReportStatus)) {
-    query = query.eq('status', statusFilter);
+  let { data, error } = await buildQuery(true);
+  if (
+    error &&
+    (isMissingColumnError(error, 'listing_deleted') ||
+      isMissingColumnError(error, 'deleted_opportunity_title'))
+  ) {
+    const fallback = await buildQuery(false);
+    data = fallback.data;
+    error = fallback.error;
   }
 
-  const { data, error } = await query;
   if (error) {
     return {
       ok: false,
@@ -1207,30 +1264,46 @@ export async function listAdminReports(
     };
   }
 
-  const items: AdminReportRow[] = ((data ?? []) as Array<Record<string, unknown>>).map(
+  const items: AdminReportRow[] = ((data ?? []) as unknown as Array<Record<string, unknown>>).map(
     (r) => {
       const opp = Array.isArray(r.opportunities) ? r.opportunities[0] : r.opportunities;
+      const liveTitle =
+        opp && typeof opp === 'object' && 'title' in opp
+          ? String((opp as { title: unknown }).title)
+          : null;
+      const liveSlug =
+        opp && typeof opp === 'object' && 'slug' in opp
+          ? String((opp as { slug: unknown }).slug)
+          : null;
+      const liveStatus =
+        opp && typeof opp === 'object' && 'status' in opp
+          ? ((opp as { status: unknown }).status as OpportunityStatus)
+          : null;
+      const deletedTitle = r.deleted_opportunity_title
+        ? String(r.deleted_opportunity_title)
+        : null;
+      const deletedSlug = r.deleted_opportunity_slug
+        ? String(r.deleted_opportunity_slug)
+        : null;
+      const isDeleted =
+        r.listing_deleted === true || (!r.opportunity_id && Boolean(deletedTitle));
+
       return {
         id: String(r.id),
-        opportunity_id: String(r.opportunity_id),
+        opportunity_id: r.opportunity_id ? String(r.opportunity_id) : null,
         reporter_id: r.reporter_id ? String(r.reporter_id) : null,
         reason: String(r.reason ?? ''),
         details: String(r.details ?? ''),
         status: r.status as ReportStatus,
         outcome: r.outcome ? String(r.outcome) : null,
         created_at: String(r.created_at),
-        opportunity_title:
-          opp && typeof opp === 'object' && 'title' in opp
-            ? String((opp as { title: unknown }).title)
-            : null,
-        opportunity_slug:
-          opp && typeof opp === 'object' && 'slug' in opp
-            ? String((opp as { slug: unknown }).slug)
-            : null,
-        opportunity_status:
-          opp && typeof opp === 'object' && 'status' in opp
-            ? ((opp as { status: unknown }).status as OpportunityStatus)
-            : null,
+        opportunity_title: liveTitle ?? deletedTitle,
+        opportunity_slug: isDeleted ? null : liveSlug,
+        opportunity_status: isDeleted ? null : liveStatus,
+        listing_deleted: isDeleted,
+        deleted_opportunity_title: deletedTitle,
+        deleted_opportunity_slug: deletedSlug,
+        listing_deleted_at: r.listing_deleted_at ? String(r.listing_deleted_at) : null,
       };
     }
   );
@@ -1764,11 +1837,21 @@ export async function listModerationLog(
     };
   }
 
-  const { data, error } = await client
+  let { data, error } = await client
     .from('moderation_log')
-    .select('id, actor_id, action, target_type, target_id, reason, evidence_reference, created_at')
+    .select('id, actor_id, action, target_type, target_id, reason, evidence_reference, metadata, created_at')
     .order('created_at', { ascending: false })
     .limit(150);
+
+  if (error && isMissingColumnError(error, 'metadata')) {
+    const fallback = await client
+      .from('moderation_log')
+      .select('id, actor_id, action, target_type, target_id, reason, evidence_reference, created_at')
+      .order('created_at', { ascending: false })
+      .limit(150);
+    data = fallback.data as typeof data;
+    error = fallback.error;
+  }
 
   if (error) {
     return {
@@ -1779,7 +1862,7 @@ export async function listModerationLog(
     };
   }
 
-  const rows = (data ?? []) as Array<Record<string, unknown>>;
+  const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
   const actorIds = Array.from(
     new Set(rows.map((r) => (r.actor_id ? String(r.actor_id) : '')).filter(Boolean))
   );
@@ -1826,6 +1909,10 @@ export async function listModerationLog(
       target_id: String(r.target_id),
       reason: r.reason ? String(r.reason) : null,
       evidence_reference: r.evidence_reference ? String(r.evidence_reference) : null,
+      metadata:
+        r.metadata && typeof r.metadata === 'object' && !Array.isArray(r.metadata)
+          ? (r.metadata as Record<string, unknown>)
+          : null,
       created_at: String(r.created_at),
     };
   });
@@ -1984,3 +2071,495 @@ export async function deleteAllSampleListings(
 
   return { ok: true, data: { affectedCount } };
 }
+
+interface OpportunityDeleteSnapshot {
+  id: string;
+  title: string;
+  slug: string;
+  status: string;
+  organisationName: string;
+}
+
+function extractOrgName(raw: unknown): string {
+  const org = Array.isArray(raw) ? raw[0] : raw;
+  if (org && typeof org === 'object' && 'name' in org) {
+    return String((org as { name: unknown }).name);
+  }
+  return 'Unknown organisation';
+}
+
+function buildDeleteLogReason(
+  snap: OpportunityDeleteSnapshot,
+  userReason: string
+): string {
+  const base = `Deleted “${snap.title}” (slug: ${snap.slug}, organisation: ${snap.organisationName}, status: ${snap.status})`;
+  return userReason ? `${base}. Reason: ${userReason}` : base;
+}
+
+/**
+ * Ensures any reports referencing listings about to be deleted keep their
+ * original title and are flagged as "listing deleted" before deletion runs.
+ * If reports exist and migration 010 has not been applied yet, abort with 409
+ * so reports are never silently cascade-deleted.
+ */
+async function ensureReportsPreservedBeforeDelete(
+  userClient: NonNullable<ReturnType<typeof createSupabaseUserClient>>,
+  snapshots: OpportunityDeleteSnapshot[]
+): Promise<{ ok: true } | { ok: false; status: number; code: string; message: string }> {
+  const ids = snapshots.map((s) => s.id);
+  if (ids.length === 0) return { ok: true };
+
+  const { data: linkedReports, error: checkError } = await userClient
+    .from('reports')
+    .select('id, opportunity_id')
+    .in('opportunity_id', ids);
+
+  if (checkError) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'REPORTS_CHECK_FAILED',
+      message: 'Could not verify linked reports before deleting. Please try again.',
+    };
+  }
+
+  if (!linkedReports || linkedReports.length === 0) {
+    return { ok: true };
+  }
+
+  const nowIso = new Date().toISOString();
+  for (const snap of snapshots) {
+    const hasReports = linkedReports.some(
+      (rep) => String((rep as { opportunity_id: unknown }).opportunity_id) === snap.id
+    );
+    if (!hasReports) continue;
+
+    const { error: preserveError } = await userClient
+      .from('reports')
+      .update({
+        deleted_opportunity_title: snap.title,
+        deleted_opportunity_slug: snap.slug,
+        listing_deleted: true,
+        listing_deleted_at: nowIso,
+      })
+      .eq('opportunity_id', snap.id);
+
+    if (preserveError) {
+      if (
+        isMissingColumnError(preserveError, 'listing_deleted') ||
+        isMissingColumnError(preserveError, 'deleted_opportunity_title')
+      ) {
+        return {
+          ok: false,
+          status: 409,
+          code: 'MIGRATION_REQUIRED',
+          message:
+            'This listing has reports attached. Please run migration 010_permanent_delete_support.sql first so reports are kept and marked “listing deleted”.',
+        };
+      }
+      return {
+        ok: false,
+        status: 500,
+        code: 'REPORT_PRESERVE_FAILED',
+        message: 'Could not update linked reports before deleting this listing.',
+      };
+    }
+  }
+
+  return { ok: true };
+}
+
+export async function deleteAdminOpportunity(
+  req: Request,
+  id: string
+): Promise<ApiResult<{ deletedId: string; title: string }>> {
+  const check = await requireStaff(req, true);
+  if (!check.ok) return check;
+
+  if (!UUID_PATTERN.test(id)) {
+    return { ok: false, status: 400, code: 'INVALID_ID', message: 'Invalid listing ID.' };
+  }
+
+  const body = (req.body ?? {}) as { confirmText?: unknown; reason?: unknown };
+  if (typeof body.confirmText !== 'string' || body.confirmText.trim() !== 'DELETE') {
+    return {
+      ok: false,
+      status: 400,
+      code: 'CONFIRMATION_REQUIRED',
+      message: 'Please type DELETE to confirm permanent deletion.',
+    };
+  }
+  const userReason =
+    typeof body.reason === 'string' ? body.reason.trim().slice(0, 300) : '';
+
+  const client = createSupabaseUserClient(check.staff.accessToken);
+  if (!client) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'Service temporarily unavailable.',
+    };
+  }
+
+  const { data: existing, error: fetchError } = await client
+    .from('opportunities')
+    .select('id, title, slug, status, organisations ( name )')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (fetchError) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'FETCH_FAILED',
+      message: 'Could not load this listing right now.',
+    };
+  }
+  if (!existing) {
+    return {
+      ok: false,
+      status: 404,
+      code: 'NOT_FOUND',
+      message: 'Listing not found or already deleted.',
+    };
+  }
+
+  const snap: OpportunityDeleteSnapshot = {
+    id: String(existing.id),
+    title: String(existing.title),
+    slug: String(existing.slug),
+    status: String(existing.status),
+    organisationName: extractOrgName(existing.organisations),
+  };
+
+  const preserved = await ensureReportsPreservedBeforeDelete(client, [snap]);
+  if (!preserved.ok) return preserved;
+
+  // Delete using the caller's JWT client so database RLS enforces admin-only delete too
+  const { data: deletedRows, error: deleteError } = await client
+    .from('opportunities')
+    .delete()
+    .eq('id', id)
+    .select('id');
+
+  if (deleteError) {
+    return {
+      ok: false,
+      status: deleteError.code === '42501' ? 403 : 500,
+      code: deleteError.code === '42501' ? 'ADMIN_REQUIRED' : 'DELETE_FAILED',
+      message:
+        deleteError.code === '42501'
+          ? 'Only administrators can permanently delete listings.'
+          : 'Could not delete this listing right now.',
+    };
+  }
+
+  if (!deletedRows || deletedRows.length === 0) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'DELETE_DENIED',
+      message: 'This listing could not be deleted. Check that you have administrator access.',
+    };
+  }
+
+  await writeModerationLog(check.staff.accessToken, {
+    actorId: check.staff.userId,
+    action: 'delete_listing',
+    targetType: 'opportunity',
+    targetId: snap.id,
+    reason: buildDeleteLogReason(snap, userReason),
+    metadata: {
+      title: snap.title,
+      slug: snap.slug,
+      organisation: snap.organisationName,
+      status: snap.status,
+      user_reason: userReason || null,
+    },
+  });
+
+  return { ok: true, data: { deletedId: snap.id, title: snap.title } };
+}
+
+export async function bulkDeleteAdminOpportunities(
+  req: Request
+): Promise<ApiResult<{ deletedCount: number; deletedIds: string[] }>> {
+  const check = await requireStaff(req, true);
+  if (!check.ok) return check;
+
+  const body = (req.body ?? {}) as {
+    ids?: unknown;
+    confirmText?: unknown;
+    reason?: unknown;
+  };
+  if (typeof body.confirmText !== 'string' || body.confirmText.trim() !== 'DELETE') {
+    return {
+      ok: false,
+      status: 400,
+      code: 'CONFIRMATION_REQUIRED',
+      message: 'Please type DELETE to confirm permanent deletion.',
+    };
+  }
+
+  const ids = parseUuidArray(body.ids);
+  if (ids.length === 0) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'NO_LISTINGS_SELECTED',
+      message: 'Please select at least one listing to delete.',
+    };
+  }
+  if (ids.length > 100) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'TOO_MANY_SELECTED',
+      message: 'Please delete no more than 100 listings at a time.',
+    };
+  }
+
+  const userReason =
+    typeof body.reason === 'string' ? body.reason.trim().slice(0, 300) : '';
+
+  const client = createSupabaseUserClient(check.staff.accessToken);
+  if (!client) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'Service temporarily unavailable.',
+    };
+  }
+
+  const { data: existingRows, error: fetchError } = await client
+    .from('opportunities')
+    .select('id, title, slug, status, organisations ( name )')
+    .in('id', ids);
+
+  if (fetchError) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'FETCH_FAILED',
+      message: 'Could not load the selected listings right now.',
+    };
+  }
+
+  const snapshots: OpportunityDeleteSnapshot[] = (
+    (existingRows ?? []) as Array<Record<string, unknown>>
+  ).map((row) => ({
+    id: String(row.id),
+    title: String(row.title),
+    slug: String(row.slug),
+    status: String(row.status),
+    organisationName: extractOrgName(row.organisations),
+  }));
+
+  if (snapshots.length === 0) {
+    return {
+      ok: false,
+      status: 404,
+      code: 'NOT_FOUND',
+      message: 'None of the selected listings could be found.',
+    };
+  }
+
+  const preserved = await ensureReportsPreservedBeforeDelete(client, snapshots);
+  if (!preserved.ok) return preserved;
+
+  const targetIds = snapshots.map((s) => s.id);
+  const { data: deletedRows, error: deleteError } = await client
+    .from('opportunities')
+    .delete()
+    .in('id', targetIds)
+    .select('id');
+
+  if (deleteError) {
+    return {
+      ok: false,
+      status: deleteError.code === '42501' ? 403 : 500,
+      code: deleteError.code === '42501' ? 'ADMIN_REQUIRED' : 'DELETE_FAILED',
+      message:
+        deleteError.code === '42501'
+          ? 'Only administrators can permanently delete listings.'
+          : 'Could not delete the selected listings right now.',
+    };
+  }
+
+  const deletedIdSet = new Set(
+    (deletedRows ?? []).map((row) => String((row as { id: unknown }).id))
+  );
+  const deletedSnapshots = snapshots.filter((s) => deletedIdSet.has(s.id));
+
+  for (const snap of deletedSnapshots) {
+    await writeModerationLog(check.staff.accessToken, {
+      actorId: check.staff.userId,
+      action: 'delete_listing',
+      targetType: 'opportunity',
+      targetId: snap.id,
+      reason: buildDeleteLogReason(snap, userReason),
+      metadata: {
+        title: snap.title,
+        slug: snap.slug,
+        organisation: snap.organisationName,
+        status: snap.status,
+        user_reason: userReason || null,
+        bulk_delete: true,
+        bulk_count: deletedSnapshots.length,
+      },
+    });
+  }
+
+  return {
+    ok: true,
+    data: {
+      deletedCount: deletedSnapshots.length,
+      deletedIds: deletedSnapshots.map((s) => s.id),
+    },
+  };
+}
+
+export async function deleteAdminOrganisation(
+  req: Request,
+  id: string
+): Promise<ApiResult<{ deletedId: string; name: string }>> {
+  const check = await requireStaff(req, true);
+  if (!check.ok) return check;
+
+  if (!UUID_PATTERN.test(id)) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_ID',
+      message: 'Invalid organisation ID.',
+    };
+  }
+
+  const body = (req.body ?? {}) as { confirmText?: unknown; reason?: unknown };
+  if (typeof body.confirmText !== 'string' || body.confirmText.trim() !== 'DELETE') {
+    return {
+      ok: false,
+      status: 400,
+      code: 'CONFIRMATION_REQUIRED',
+      message: 'Please type DELETE to confirm permanent deletion.',
+    };
+  }
+  const userReason =
+    typeof body.reason === 'string' ? body.reason.trim().slice(0, 300) : '';
+
+  const client = createSupabaseUserClient(check.staff.accessToken);
+  if (!client) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'Service temporarily unavailable.',
+    };
+  }
+
+  const { data: org, error: orgError } = await client
+    .from('organisations')
+    .select('id, name, country, website')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (orgError) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'FETCH_FAILED',
+      message: 'Could not load this organisation right now.',
+    };
+  }
+  if (!org) {
+    return {
+      ok: false,
+      status: 404,
+      code: 'NOT_FOUND',
+      message: 'Organisation not found or already deleted.',
+    };
+  }
+
+  const orgName = String(org.name);
+
+  const { count: listingCount, error: countError } = await client
+    .from('opportunities')
+    .select('id', { count: 'exact', head: true })
+    .eq('organisation_id', id);
+
+  if (countError) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'COUNT_FAILED',
+      message: 'Could not check whether this organisation has listings.',
+    };
+  }
+
+  if ((listingCount ?? 0) > 0) {
+    const n = listingCount ?? 0;
+    return {
+      ok: false,
+      status: 409,
+      code: 'ORGANISATION_HAS_LISTINGS',
+      message: `Cannot delete “${orgName}” because it still has ${n} ${
+        n === 1 ? 'listing' : 'listings'
+      }. Delete or reassign those listings first.`,
+    };
+  }
+
+  const { data: deletedRows, error: deleteError } = await client
+    .from('organisations')
+    .delete()
+    .eq('id', id)
+    .select('id');
+
+  if (deleteError) {
+    if (deleteError.code === '23503') {
+      return {
+        ok: false,
+        status: 409,
+        code: 'ORGANISATION_HAS_LISTINGS',
+        message: `Cannot delete “${orgName}” because it still has listings linked to it. Delete or reassign those listings first.`,
+      };
+    }
+    return {
+      ok: false,
+      status: deleteError.code === '42501' ? 403 : 500,
+      code: deleteError.code === '42501' ? 'ADMIN_REQUIRED' : 'DELETE_FAILED',
+      message:
+        deleteError.code === '42501'
+          ? 'Only administrators can delete organisations.'
+          : 'Could not delete this organisation right now.',
+    };
+  }
+
+  if (!deletedRows || deletedRows.length === 0) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'DELETE_DENIED',
+      message: 'This organisation could not be deleted. Check that you have administrator access.',
+    };
+  }
+
+  const logBase = `Deleted organisation “${orgName}”`;
+  await writeModerationLog(check.staff.accessToken, {
+    actorId: check.staff.userId,
+    action: 'delete_organisation',
+    targetType: 'organisation',
+    targetId: String(org.id),
+    reason: userReason ? `${logBase}. Reason: ${userReason}` : logBase,
+    metadata: {
+      name: orgName,
+      country: org.country ? String(org.country) : null,
+      website: org.website ? String(org.website) : null,
+      user_reason: userReason || null,
+    },
+  });
+
+  return { ok: true, data: { deletedId: String(org.id), name: orgName } };
+}
+

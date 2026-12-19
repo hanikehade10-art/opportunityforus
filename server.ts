@@ -24,10 +24,13 @@ import {
   updateAuthenticatedProfile,
 } from './server/dashboardApi';
 import {
+  bulkDeleteAdminOpportunities,
   createAdminCategory,
   createAdminOpportunity,
   createAdminOrganisation,
   createAdminTag,
+  deleteAdminOpportunity,
+  deleteAdminOrganisation,
   deleteAdminTag,
   deleteAllSampleListings,
   getAdminOverview,
@@ -602,6 +605,23 @@ async function startServer() {
     }
   });
 
+  app.post('/api/admin/opportunities/bulk-delete', async (req: Request, res: Response) => {
+    try {
+      handleAdminResult(res, await bulkDeleteAdminOpportunities(req));
+    } catch {
+      res.status(503).json({ error: 'Could not delete the selected listings right now.' });
+    }
+  });
+
+  app.delete('/api/admin/opportunities/:id', async (req: Request, res: Response) => {
+    try {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      handleAdminResult(res, await deleteAdminOpportunity(req, id ?? ''));
+    } catch {
+      res.status(503).json({ error: 'Could not delete listing right now.' });
+    }
+  });
+
   app.patch('/api/admin/opportunities/:id', async (req: Request, res: Response) => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -633,6 +653,15 @@ async function startServer() {
       handleAdminResult(res, await createAdminOrganisation(req));
     } catch {
       res.status(503).json({ error: 'Could not add organisation right now.' });
+    }
+  });
+
+  app.delete('/api/admin/organisations/:id', async (req: Request, res: Response) => {
+    try {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      handleAdminResult(res, await deleteAdminOrganisation(req, id ?? ''));
+    } catch {
+      res.status(503).json({ error: 'Could not delete organisation right now.' });
     }
   });
 
@@ -864,9 +893,9 @@ async function startServer() {
             canonicalUrl: `${origin}/opportunities/${opp.slug}`,
           }
         : {
-            title: 'Opportunity not found — OpportunityForUs (OFU)',
+            title: 'This opportunity is no longer available — OpportunityForUs (OFU)',
             description:
-              'This opportunity could not be found or is no longer published on OpportunityForUs.',
+              'This opportunity is no longer available on OpportunityForUs. Explore other published opportunities.',
             canonicalUrl: `${origin}${pathname}`,
           };
       let html = injectPageSeo(templateHtml, meta);

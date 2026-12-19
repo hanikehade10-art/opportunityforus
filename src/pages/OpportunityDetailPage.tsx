@@ -174,10 +174,10 @@ export function OpportunityDetailPage({
         <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
         <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 sm:p-8 space-y-4">
           <h1 className="text-2xl font-semibold text-primary">
-            Opportunity not found
+            This opportunity is no longer available
           </h1>
           <p className="text-sm leading-relaxed text-ink-muted">
-            This listing may have been removed, is not published yet, or the
+            This opportunity may have been removed, is not published yet, or the
             web address may be incorrect.
           </p>
           <a

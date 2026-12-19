@@ -51,6 +51,8 @@ export async function runLiveAdminVerification(
   let testOppId: string | null = null;
   let testReportId: string | null = null;
   let testCategoryId: string | null = null;
+  let testEmptyOrgId: string | null = null;
+  let testBulkOppIds: string[] = [];
 
   const callApi = async (
     path: string,
@@ -341,13 +343,210 @@ export async function runLiveAdminVerification(
       pass: admLog.status === 200 && hasVerifyEntry,
       detail: `status=${admLog.status}, hasVerifyEntry=${hasVerifyEntry}, totalEntries=${logItems.length}`,
     });
+
+    // 11. Normal user & moderator cannot permanently delete listings, bulk delete, or delete organisations
+    if (testOppId) {
+      const userDelOpp = await callApi(`/api/admin/opportunities/${testOppId}`, {
+        method: 'DELETE',
+        token: userToken,
+        body: { confirmText: 'DELETE' },
+      });
+      const modDelOpp = await callApi(`/api/admin/opportunities/${testOppId}`, {
+        method: 'DELETE',
+        token: modToken,
+        body: { confirmText: 'DELETE' },
+      });
+      const modBulkDel = await callApi('/api/admin/opportunities/bulk-delete', {
+        method: 'POST',
+        token: modToken,
+        body: { ids: [testOppId], confirmText: 'DELETE' },
+      });
+      const userDelOrg = await callApi(`/api/admin/organisations/${orgRow.data.id}`, {
+        method: 'DELETE',
+        token: userToken,
+        body: { confirmText: 'DELETE' },
+      });
+      const modDelOrg = await callApi(`/api/admin/organisations/${orgRow.data.id}`, {
+        method: 'DELETE',
+        token: modToken,
+        body: { confirmText: 'DELETE' },
+      });
+      results.push({
+        name: 'Normal user and moderator blocked from permanent delete routes',
+        pass:
+          userDelOpp.status === 403 &&
+          modDelOpp.status === 403 &&
+          modBulkDel.status === 403 &&
+          userDelOrg.status === 403 &&
+          modDelOrg.status === 403,
+        detail: `userOpp=${userDelOpp.status}, modOpp=${modDelOpp.status}, modBulk=${modBulkDel.status}, userOrg=${userDelOrg.status}, modOrg=${modDelOrg.status}`,
+      });
+    }
+
+    // 12. Admin delete requires exact DELETE confirmation & org with listings cannot be deleted
+    if (testOppId) {
+      const badConfirm = await callApi(`/api/admin/opportunities/${testOppId}`, {
+        method: 'DELETE',
+        token: admToken,
+        body: { confirmText: 'wrong' },
+      });
+      const deleteNonEmptyOrg = await callApi(`/api/admin/organisations/${orgRow.data.id}`, {
+        method: 'DELETE',
+        token: admToken,
+        body: { confirmText: 'DELETE' },
+      });
+      results.push({
+        name: 'Admin delete requires DELETE confirmation and blocks organisations with listings',
+        pass: badConfirm.status === 400 && deleteNonEmptyOrg.status === 409,
+        detail: `badConfirm=${badConfirm.status}, nonEmptyOrg=${deleteNonEmptyOrg.status}`,
+      });
+    }
+
+    // 13. Admin can delete an empty organisation
+    const createdEmptyOrg = await callApi('/api/admin/organisations', {
+      method: 'POST',
+      token: admToken,
+      body: { name: `Temp Empty Org ${stamp}`, country: 'Nigeria' },
+    });
+    testEmptyOrgId =
+      (createdEmptyOrg.json as { organisation?: { id?: string } })?.organisation?.id ?? null;
+    const delEmptyOrg = testEmptyOrgId
+      ? await callApi(`/api/admin/organisations/${testEmptyOrgId}`, {
+          method: 'DELETE',
+          token: admToken,
+          body: { confirmText: 'DELETE', reason: 'Empty org verification' },
+        })
+      : { status: 0 };
+    if (delEmptyOrg.status === 200) testEmptyOrgId = null;
+    results.push({
+      name: 'Admin can delete an organisation with no listings',
+      pass: createdEmptyOrg.status === 201 && delEmptyOrg.status === 200,
+      detail: `create=${createdEmptyOrg.status}, delete=${delEmptyOrg.status}`,
+    });
+
+    // 14. Admin permanent delete removes saved bookmark, preserves report as "listing deleted",
+    //     keeps moderation log snapshot, and removes listing from Explore & sitemap
+    if (testOppId && userId) {
+      await admin.from('saved_opportunities').insert({
+        user_id: userId,
+        opportunity_id: testOppId,
+      });
+
+      const deletedSlug = baseListingPayload.slug;
+      const deletedTitle = baseListingPayload.title;
+      const delRes = await callApi(`/api/admin/opportunities/${testOppId}`, {
+        method: 'DELETE',
+        token: admToken,
+        body: { confirmText: 'DELETE', reason: 'Verification permanent delete' },
+      });
+
+      const { data: remainingSaved } = await admin
+        .from('saved_opportunities')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('opportunity_id', testOppId);
+
+      const reportCheck = testReportId
+        ? await admin
+            .from('reports')
+            .select('opportunity_id, listing_deleted, deleted_opportunity_title')
+            .eq('id', testReportId)
+            .maybeSingle()
+        : { data: null };
+
+      const exploreRes = await callApi(`/api/opportunities?q=${encodeURIComponent(deletedSlug)}`);
+      const exploreItems =
+        (exploreRes.json as { items?: Array<{ slug: string }> })?.items ?? [];
+      const inExplore = exploreItems.some((item) => item.slug === deletedSlug);
+
+      const sitemapText = await fetch(`${baseUrl}/sitemap.xml`).then((r) => r.text()).catch(() => '');
+      const inSitemap = sitemapText.includes(`/opportunities/${deletedSlug}`);
+
+      const postLog = await callApi('/api/admin/moderation-log', { token: admToken });
+      const postLogItems =
+        (postLog.json as { items?: Array<{ action: string; target_id: string; reason?: string | null }> })
+          ?.items ?? [];
+      const hasDeleteLog = postLogItems.some(
+        (l) =>
+          l.action === 'delete_listing' &&
+          l.target_id === testOppId &&
+          Boolean(l.reason?.includes(deletedTitle)) &&
+          Boolean(l.reason?.includes(deletedSlug))
+      );
+
+      results.push({
+        name: 'Admin delete removes saved items, keeps report & log, and drops from Explore and sitemap',
+        pass:
+          delRes.status === 200 &&
+          (remainingSaved ?? []).length === 0 &&
+          Boolean(reportCheck.data?.listing_deleted) &&
+          reportCheck.data?.deleted_opportunity_title === deletedTitle &&
+          hasDeleteLog &&
+          !inExplore &&
+          !inSitemap,
+        detail: `delete=${delRes.status}, savedLeft=${(remainingSaved ?? []).length}, reportKept=${Boolean(
+          reportCheck.data?.listing_deleted
+        )}, hasLog=${hasDeleteLog}, inExplore=${inExplore}, inSitemap=${inSitemap}`,
+      });
+
+      if (delRes.status === 200) testOppId = null;
+    }
+
+    // 15. Admin bulk delete removes multiple selected listings at once
+    const bulk1 = await callApi('/api/admin/opportunities', {
+      method: 'POST',
+      token: admToken,
+      body: {
+        ...baseListingPayload,
+        title: `Verify Bulk 1 ${stamp}`,
+        slug: `verify-bulk-1-${stamp}`,
+      },
+    });
+    const bulk2 = await callApi('/api/admin/opportunities', {
+      method: 'POST',
+      token: admToken,
+      body: {
+        ...baseListingPayload,
+        title: `Verify Bulk 2 ${stamp}`,
+        slug: `verify-bulk-2-${stamp}`,
+      },
+    });
+    const b1Id = (bulk1.json as { id?: string })?.id ?? null;
+    const b2Id = (bulk2.json as { id?: string })?.id ?? null;
+    testBulkOppIds = [b1Id, b2Id].filter((x): x is string => Boolean(x));
+    if (testBulkOppIds.length === 2) {
+      const bulkRes = await callApi('/api/admin/opportunities/bulk-delete', {
+        method: 'POST',
+        token: admToken,
+        body: {
+          ids: testBulkOppIds,
+          confirmText: 'DELETE',
+          reason: 'Bulk delete verification',
+        },
+      });
+      const deletedCount = (bulkRes.json as { deletedCount?: number })?.deletedCount ?? 0;
+      results.push({
+        name: 'Admin bulk delete removes multiple listings with DELETE confirmation',
+        pass: bulkRes.status === 200 && deletedCount === 2,
+        detail: `bulkStatus=${bulkRes.status}, deletedCount=${deletedCount}`,
+      });
+      if (bulkRes.status === 200 && deletedCount === 2) {
+        testBulkOppIds = [];
+      }
+    }
   } finally {
     // Cleanup temporary test rows & accounts
     if (testReportId) {
       await admin.from('reports').delete().eq('id', testReportId);
     }
+    if (testBulkOppIds.length > 0) {
+      await admin.from('opportunities').delete().in('id', testBulkOppIds);
+    }
     if (testOppId) {
       await admin.from('opportunities').delete().eq('id', testOppId);
+    }
+    if (testEmptyOrgId) {
+      await admin.from('organisations').delete().eq('id', testEmptyOrgId);
     }
     if (testCategoryId) {
       await admin.from('categories').delete().eq('id', testCategoryId);

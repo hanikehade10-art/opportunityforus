@@ -83,6 +83,40 @@ export function AdminModerationLogPanel({
                 : ''}
               {entry.reason ? ` — ${entry.reason}` : ''}
             </p>
+            {entry.metadata &&
+              (typeof entry.metadata.title === 'string' ||
+                typeof entry.metadata.organisation === 'string' ||
+                typeof entry.metadata.slug === 'string' ||
+                typeof entry.metadata.status === 'string') && (
+                <dl className="flex flex-wrap gap-x-4 gap-y-1 rounded-[var(--radius-control)] border border-hairline bg-canvas px-3 py-2 text-xs text-ink-muted">
+                  {typeof entry.metadata.title === 'string' && (
+                    <div>
+                      <dt className="inline font-semibold text-primary">Title: </dt>
+                      <dd className="inline">{entry.metadata.title}</dd>
+                    </div>
+                  )}
+                  {typeof entry.metadata.slug === 'string' && (
+                    <div>
+                      <dt className="inline font-semibold text-primary">Slug: </dt>
+                      <dd className="inline">{entry.metadata.slug}</dd>
+                    </div>
+                  )}
+                  {typeof entry.metadata.organisation === 'string' && (
+                    <div>
+                      <dt className="inline font-semibold text-primary">Organisation: </dt>
+                      <dd className="inline">{entry.metadata.organisation}</dd>
+                    </div>
+                  )}
+                  {typeof entry.metadata.status === 'string' && (
+                    <div>
+                      <dt className="inline font-semibold text-primary">Status: </dt>
+                      <dd className="inline capitalize">
+                        {entry.metadata.status.replace(/_/g, ' ')}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              )}
             {entry.evidence_reference && (
               <p className="text-xs text-ink-muted break-all">
                 Evidence ref: {entry.evidence_reference}
