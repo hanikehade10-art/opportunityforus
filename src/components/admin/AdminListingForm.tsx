@@ -10,6 +10,7 @@ import {
 } from '../../types/admin';
 import { OpportunityFormat, OpportunityStatus } from '../../types/opportunity';
 import { adminFetch } from '../../lib/adminClient';
+import { FormattedTextField } from './FormattedTextField';
 
 interface AdminListingFormProps {
   role: StaffRole;
@@ -388,17 +389,14 @@ export function AdminListingForm({
           />
         </div>
 
-        <div className="sm:col-span-2 space-y-1.5">
-          <label htmlFor="admin-opp-desc" className="block text-xs font-semibold text-primary">
-            Full description *
-          </label>
-          <textarea
+        <div className="sm:col-span-2">
+          <FormattedTextField
             id="admin-opp-desc"
+            label="Full description *"
             required
             rows={5}
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-2 text-sm text-ink"
+            onChange={setDescription}
           />
         </div>
       </div>
@@ -532,59 +530,44 @@ export function AdminListingForm({
 
       {/* Eligibility & Requirements */}
       <div className="grid gap-4 sm:grid-cols-2 border-t border-hairline pt-5">
-        <div className="sm:col-span-2 space-y-1.5">
-          <label htmlFor="admin-opp-who" className="block text-xs font-semibold text-primary">
-            Who can apply *
-          </label>
-          <input
+        <div className="sm:col-span-2">
+          <FormattedTextField
             id="admin-opp-who"
+            label="Who can apply *"
             required
+            rows={3}
             value={whoCanApply}
-            onChange={(e) => setWhoCanApply(e.target.value)}
+            onChange={setWhoCanApply}
             placeholder="e.g. Artisans, apprentices, young founders, and community builders"
-            className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-2 text-sm text-ink"
           />
         </div>
 
-        <div className="sm:col-span-2 space-y-1.5">
-          <label htmlFor="admin-opp-elig" className="block text-xs font-semibold text-primary">
-            Eligibility details *
-          </label>
-          <textarea
+        <div className="sm:col-span-2">
+          <FormattedTextField
             id="admin-opp-elig"
+            label="Eligibility details *"
             required
-            rows={3}
+            rows={4}
             value={eligibilityText}
-            onChange={(e) => setEligibilityText(e.target.value)}
-            className="w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-2 text-sm text-ink"
+            onChange={setEligibilityText}
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="admin-opp-benefits" className="block text-xs font-semibold text-primary">
-            Benefits
-          </label>
-          <textarea
-            id="admin-opp-benefits"
-            rows={3}
-            value={benefitsText}
-            onChange={(e) => setBenefitsText(e.target.value)}
-            className="w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-2 text-sm text-ink"
-          />
-        </div>
+        <FormattedTextField
+          id="admin-opp-benefits"
+          label="Benefits"
+          rows={4}
+          value={benefitsText}
+          onChange={setBenefitsText}
+        />
 
-        <div className="space-y-1.5">
-          <label htmlFor="admin-opp-docs" className="block text-xs font-semibold text-primary">
-            Required documents
-          </label>
-          <textarea
-            id="admin-opp-docs"
-            rows={3}
-            value={requiredDocuments}
-            onChange={(e) => setRequiredDocuments(e.target.value)}
-            className="w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-2 text-sm text-ink"
-          />
-        </div>
+        <FormattedTextField
+          id="admin-opp-docs"
+          label="Required documents"
+          rows={4}
+          value={requiredDocuments}
+          onChange={setRequiredDocuments}
+        />
       </div>
 
       {/* Location, Countries & Format */}

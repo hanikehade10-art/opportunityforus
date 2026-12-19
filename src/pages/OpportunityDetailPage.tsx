@@ -18,6 +18,7 @@ import { OpportunityBadges } from '../components/OpportunityBadges';
 import { BackButton } from '../components/BackButton';
 import { SaveButton } from '../components/SaveButton';
 import { OpportunityDetailSkeleton } from '../components/Skeletons';
+import { FormattedText } from '../components/FormattedText';
 import { useAuth } from '../context/AuthContext';
 import { recordRecentlyViewedSlug } from '../lib/recentlyViewed';
 
@@ -441,35 +442,44 @@ export function OpportunityDetailPage({
             <h2 className="text-xl font-semibold text-primary">
               About this opportunity
             </h2>
-            <p className="text-sm leading-relaxed text-ink whitespace-pre-line sm:text-base">
-              {opportunity.description}
-            </p>
+            <FormattedText
+              text={opportunity.description}
+              className="text-sm sm:text-base"
+            />
           </section>
 
           <section className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-4">
             <h2 className="text-xl font-semibold text-primary">
               Who can apply &amp; eligibility
             </h2>
-            <div className="space-y-3 text-sm leading-relaxed text-ink">
+            <div className="space-y-4 text-sm leading-relaxed text-ink">
               <div>
                 <h3 className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
                   Who can apply
                 </h3>
-                <p className="mt-1">{opportunity.who_can_apply}</p>
+                <FormattedText
+                  text={opportunity.who_can_apply}
+                  className="mt-1.5"
+                />
               </div>
               <div className="border-t border-hairline pt-3">
                 <h3 className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
                   Eligibility requirements
                 </h3>
-                <p className="mt-1">{opportunity.eligibility_text}</p>
+                <FormattedText
+                  text={opportunity.eligibility_text}
+                  className="mt-1.5"
+                />
               </div>
               <div className="border-t border-hairline pt-3">
                 <h3 className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
                   Required documents
                 </h3>
-                <p className="mt-1">
-                  {opportunity.required_documents || 'Not specified by publisher.'}
-                </p>
+                <FormattedText
+                  text={opportunity.required_documents}
+                  emptyFallback="Not specified by publisher."
+                  className="mt-1.5"
+                />
               </div>
             </div>
           </section>
@@ -478,14 +488,16 @@ export function OpportunityDetailPage({
             <h2 className="text-xl font-semibold text-primary">
               Benefits, funding &amp; how to apply
             </h2>
-            <div className="space-y-3 text-sm leading-relaxed text-ink">
+            <div className="space-y-4 text-sm leading-relaxed text-ink">
               <div>
                 <h3 className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
                   Benefits
                 </h3>
-                <p className="mt-1">
-                  {opportunity.benefits_text || 'See official listing for full benefit details.'}
-                </p>
+                <FormattedText
+                  text={opportunity.benefits_text}
+                  emptyFallback="See official listing for full benefit details."
+                  className="mt-1.5"
+                />
               </div>
               <div className="border-t border-hairline pt-3">
                 <h3 className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
@@ -499,10 +511,10 @@ export function OpportunityDetailPage({
                 <h3 className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
                   Application instructions
                 </h3>
-                <p>
-                  {opportunity.application_instructions ||
-                    'Review the eligibility details and required documents above, then use the "Apply on the official site" button to submit your application directly with the publisher.'}
-                </p>
+                <FormattedText
+                  text={opportunity.application_instructions}
+                  emptyFallback='Review the eligibility details and required documents above, then use the "Apply on the official site" button to submit your application directly with the publisher.'
+                />
                 <div className="flex flex-wrap gap-4 pt-1 text-xs">
                   <a
                     href={opportunity.source_url}
