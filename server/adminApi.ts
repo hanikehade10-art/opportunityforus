@@ -339,22 +339,22 @@ export async function listAdminOpportunities(
     typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : '';
   const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
 
-  let query = client
-    .from('opportunities')
-    .select(
-      `
+  const selectColumns = (includeOpensAt: boolean) => `
       id, slug, title, summary, description, category_id, organisation_id,
       source_url, apply_url, eligibility_text, benefits_text, required_documents,
       who_can_apply, eligible_countries, is_worldwide, location_text, format,
-      funding_type, amount_min, amount_max, currency, deadline_at,
+      funding_type, amount_min, amount_max, currency, ${includeOpensAt ? 'opens_at,' : ''} deadline_at,
       deadline_timezone, is_rolling, last_checked_at, published_at,
       created_at, updated_at, status, is_verified, verified_by, verified_at,
       verification_evidence, is_sample,
       categories ( name ),
       organisations ( name ),
       opportunity_tags ( tag_id )
-    `
-    )
+    `;
+
+  let query = client
+    .from('opportunities')
+    .select(selectColumns(true))
     .order('updated_at', { ascending: false })
     .limit(200);
 
@@ -362,7 +362,25 @@ export async function listAdminOpportunities(
     query = query.eq('status', statusFilter);
   }
 
-  const { data, error } = await query;
+  let { data, error } = await query;
+  if (
+    error &&
+    (error.code === '42703' || error.code === 'PGRST204') &&
+    /opens_at/i.test(error.message ?? '')
+  ) {
+    let fallbackQuery = client
+      .from('opportunities')
+      .select(selectColumns(false))
+      .order('updated_at', { ascending: false })
+      .limit(200);
+    if (statusFilter && VALID_STATUSES.has(statusFilter as OpportunityStatus)) {
+      fallbackQuery = fallbackQuery.eq('status', statusFilter);
+    }
+    const fallback = await fallbackQuery;
+    data = fallback.data;
+    error = fallback.error;
+  }
+
   if (error) {
     return {
       ok: false,
@@ -372,7 +390,7 @@ export async function listAdminOpportunities(
     };
   }
 
-  const rows = (data ?? []) as Array<Record<string, unknown>>;
+  const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
   let items: AdminOpportunityRow[] = rows.map((r) => {
     const cat = Array.isArray(r.categories) ? r.categories[0] : r.categories;
     const org = Array.isArray(r.organisations) ? r.organisations[0] : r.organisations;
@@ -404,6 +422,7 @@ export async function listAdminOpportunities(
       amount_min: r.amount_min == null ? null : Number(r.amount_min),
       amount_max: r.amount_max == null ? null : Number(r.amount_max),
       currency: r.currency ? String(r.currency) : null,
+      opens_at: r.opens_at ? String(r.opens_at) : null,
       deadline_at: r.deadline_at ? String(r.deadline_at) : null,
       deadline_timezone: r.deadline_timezone ? String(r.deadline_timezone) : null,
       is_rolling: Boolean(r.is_rolling),
@@ -677,8 +696,16 @@ function validateOpportunityPayload(
   }
 
   const isRolling = Boolean(body.is_rolling);
+  const opensAt = parseOptionalIsoDate(body.opens_at);
   const deadlineAt = isRolling ? null : parseOptionalIsoDate(body.deadline_at);
   const lastCheckedAt = parseOptionalIsoDate(body.last_checked_at);
+
+  if (opensAt && deadlineAt && Date.parse(opensAt) >= Date.parse(deadlineAt)) {
+    return {
+      ok: false,
+      message: 'Applications open date must be before the deadline.',
+    };
+  }
 
   const wantsVerify =
     typeof body.is_verified === 'boolean' ? body.is_verified : undefined;
@@ -708,8 +735,9 @@ function validateOpportunityPayload(
       amount_min: amountMin,
       amount_max: amountMax,
       currency,
+      opens_at: opensAt,
       deadline_at: deadlineAt,
-      deadline_timezone: isRolling ? null : deadlineTimezone,
+      deadline_timezone: !isRolling || opensAt ? deadlineTimezone : null,
       is_rolling: isRolling,
       last_checked_at: lastCheckedAt,
       status,
@@ -789,13 +817,27 @@ export async function createAdminOpportunity(
 
   if (error || !created) {
     const isDuplicateSlug = error?.code === '23505';
+    const isDateCheck = error?.code === '23514';
+    const isMissingOpens =
+      (error?.code === '42703' || error?.code === 'PGRST204') &&
+      /opens_at/i.test(error?.message ?? '');
     return {
       ok: false,
       status: isDuplicateSlug ? 409 : 400,
-      code: isDuplicateSlug ? 'DUPLICATE_SLUG' : 'LISTING_SAVE_FAILED',
+      code: isDuplicateSlug
+        ? 'DUPLICATE_SLUG'
+        : isDateCheck
+          ? 'INVALID_DATES'
+          : isMissingOpens
+            ? 'MIGRATION_REQUIRED'
+            : 'LISTING_SAVE_FAILED',
       message: isDuplicateSlug
         ? 'A listing with that URL slug already exists. Please adjust the slug.'
-        : 'Could not create the listing. Please check all required fields.',
+        : isDateCheck
+          ? 'Applications open date must be before the deadline.'
+          : isMissingOpens
+            ? 'Run migration 009_add_opens_at.sql in Supabase before saving an opening date.'
+            : 'Could not create the listing. Please check all required fields.',
     };
   }
 
@@ -952,13 +994,27 @@ export async function updateAdminOpportunity(
 
   if (updateErr || !updated) {
     const isDuplicateSlug = updateErr?.code === '23505';
+    const isDateCheck = updateErr?.code === '23514';
+    const isMissingOpens =
+      (updateErr?.code === '42703' || updateErr?.code === 'PGRST204') &&
+      /opens_at/i.test(updateErr?.message ?? '');
     return {
       ok: false,
       status: isDuplicateSlug ? 409 : 400,
-      code: isDuplicateSlug ? 'DUPLICATE_SLUG' : 'LISTING_UPDATE_FAILED',
+      code: isDuplicateSlug
+        ? 'DUPLICATE_SLUG'
+        : isDateCheck
+          ? 'INVALID_DATES'
+          : isMissingOpens
+            ? 'MIGRATION_REQUIRED'
+            : 'LISTING_UPDATE_FAILED',
       message: isDuplicateSlug
         ? 'Another listing already uses that URL slug.'
-        : 'Could not update the listing. Please check all fields and try again.',
+        : isDateCheck
+          ? 'Applications open date must be before the deadline.'
+          : isMissingOpens
+            ? 'Run migration 009_add_opens_at.sql in Supabase before saving an opening date.'
+            : 'Could not update the listing. Please check all fields and try again.',
     };
   }
 

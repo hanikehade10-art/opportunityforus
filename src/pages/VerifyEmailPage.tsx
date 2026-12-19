@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { MailCheck } from 'lucide-react';
 import { BackButton } from '../components/BackButton';
+import { BrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 
 interface VerifyEmailPageProps {
@@ -71,11 +72,15 @@ export function VerifyEmailPage({
     <div className="mx-auto max-w-lg px-4 py-8 sm:px-6 sm:py-12 space-y-6">
       <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
 
-      <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 sm:p-8 space-y-6">
+      <div className="overflow-hidden rounded-[var(--radius-card)] border border-hairline bg-white shadow-[0_12px_32px_-20px_rgba(11,31,68,0.2)]">
+        <div className="surface-primary ofu-navy-band px-6 py-4">
+          <BrandLogo variant="light" size="sm" />
+        </div>
+        <div className="p-6 sm:p-8 space-y-6">
         <header className="space-y-2 border-b border-hairline pb-5">
           <div className="flex items-center gap-2.5 text-primary">
-            <MailCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <h1 className="text-2xl font-semibold sm:text-3xl">
+            <MailCheck className="h-5 w-5 shrink-0 text-[#4B6CB7]" aria-hidden="true" />
+            <h1 className="font-display text-2xl font-extrabold sm:text-3xl">
               Verify your email address
             </h1>
           </div>
@@ -88,7 +93,7 @@ export function VerifyEmailPage({
         </header>
 
         <div className="rounded-[var(--radius-control)] border border-hairline bg-canvas p-4 text-sm text-ink space-y-1.5">
-          <p className="font-semibold text-primary">Did not see the email?</p>
+          <p className="font-semibold text-primary">Didn’t see the email?</p>
           <p className="text-ink-muted leading-relaxed">
             Check your spam or junk folder first. If it is not there, you can
             request another verification link below.
@@ -161,6 +166,7 @@ export function VerifyEmailPage({
           >
             Browse public opportunities
           </a>
+        </div>
         </div>
       </div>
     </div>

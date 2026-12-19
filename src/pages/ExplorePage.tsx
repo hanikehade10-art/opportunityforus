@@ -214,132 +214,144 @@ export function ExplorePage({
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-6">
-      <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
-
-      {/* Page Intro */}
-      <div className="space-y-2 border-b border-hairline pb-6">
-        <h1 className="text-3xl font-semibold text-primary sm:text-4xl">
-          Explore Opportunities
-        </h1>
-        <p className="max-w-3xl text-sm leading-relaxed text-ink-muted sm:text-base">
-          Open to everyone—no account, degree, or CV required. Search and filter
-          published opportunities across trades, farming, funding, work,
-          learning, competitions, hackathons, creative industries, and community
-          impact.
-        </p>
-      </div>
-
-      {/* Keyword Search & Quick Controls */}
-      <form
-        onSubmit={handleSearchSubmit}
-        role="search"
-        aria-label="Search published opportunities"
-        className="space-y-3 rounded-[var(--radius-card)] border border-hairline bg-card p-4 sm:p-5"
-      >
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
-            <label htmlFor="explore-search" className="sr-only">
-              Keyword search
-            </label>
-            <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
-              aria-hidden="true"
-            />
-            <input
-              id="explore-search"
-              type="search"
-              value={searchDraft}
-              onChange={(e) => setSearchDraft(e.target.value)}
-              placeholder="Search by keyword, trade, skill, hackathon, grant, or country..."
-              className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white pl-10 pr-4 text-sm text-ink placeholder:text-ink-muted"
-            />
+    <div className="bg-canvas min-h-[70vh]">
+      {/* Midnight Navy Page Header Band */}
+      <section className="surface-primary ofu-navy-band text-white">
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-6">
+          <div className="[&_button]:text-slate-200 [&_button]:hover:text-white [&_button]:hover:bg-white/10 [&_button]:border-white/25 [&_button]:bg-white/5">
+            <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
           </div>
-          <button
-            type="submit"
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2 text-sm font-bold text-ink hover:bg-accent-hover whitespace-nowrap shrink-0 cursor-pointer"
+
+          <div className="max-w-3xl space-y-2.5">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+              Opportunity Directory
+            </p>
+            <h1 className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+              Explore Opportunities
+            </h1>
+            <p className="text-sm leading-relaxed text-slate-200 sm:text-base">
+              Open to everyone—no account, degree, or CV required. Search and
+              filter published opportunities across trades, farming, funding,
+              work, learning, competitions, hackathons, creative industries, and
+              community impact.
+            </p>
+          </div>
+
+          {/* Embedded White Search Bar */}
+          <form
+            onSubmit={handleSearchSubmit}
+            role="search"
+            aria-label="Search published opportunities"
+            className="space-y-3"
           >
-            Search
-          </button>
-        </div>
-
-        {/* Quick-access row: Hackathons category toggle + mobile filters toggle + sort */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                applyFilterPatch({
-                  category: filters.category === 'hackathons' ? '' : 'hackathons',
-                  tag: '',
-                })
-              }
-              aria-pressed={filters.category === 'hackathons'}
-              className={`ofu-btn-interactive inline-flex min-h-10 items-center justify-center rounded-[var(--radius-control)] border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
-                filters.category === 'hackathons'
-                  ? 'border-primary bg-primary text-surface-white'
-                  : 'border-hairline bg-surface-white text-primary hover:border-primary/45'
-              }`}
-            >
-              Hackathons
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMobileFiltersOpen((prev) => !prev)}
-              aria-expanded={mobileFiltersOpen}
-              className="ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-1.5 text-xs font-semibold text-primary lg:hidden cursor-pointer"
-            >
-              <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{mobileFiltersOpen ? 'Hide filters' : 'More filters'}</span>
-            </button>
-
-            {hasActiveFilters && (
+            <div className="flex flex-col gap-2.5 rounded-xl bg-white p-2 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.45)] sm:flex-row sm:items-center">
+              <div className="relative flex-1">
+                <label htmlFor="explore-search" className="sr-only">
+                  Keyword search
+                </label>
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+                  aria-hidden="true"
+                />
+                <input
+                  id="explore-search"
+                  type="search"
+                  value={searchDraft}
+                  onChange={(e) => setSearchDraft(e.target.value)}
+                  placeholder="Search by keyword, trade, skill, hackathon, grant, or country..."
+                  className="min-h-11 w-full rounded-lg border border-transparent bg-transparent pl-10 pr-4 text-sm font-medium text-[#0B1F44] placeholder:text-slate-500 focus:border-slate-200 focus:bg-slate-50 focus:outline-none"
+                />
+              </div>
               <button
-                type="button"
-                onClick={() => {
-                  setSearchDraft('');
-                  setLocationDraft('');
-                  onReplaceRoute('/explore');
-                }}
-                className="ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-canvas px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface-white cursor-pointer"
+                type="submit"
+                className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-lg bg-[#FCA311] px-6 py-2 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Reset all</span>
+                Search
               </button>
-            )}
-          </div>
+            </div>
 
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="explore-sort"
-              className="text-xs font-semibold text-ink-muted whitespace-nowrap"
-            >
-              Sort by
-            </label>
-            <select
-              id="explore-sort"
-              value={filters.sort}
-              onChange={(e) => applyFilterPatch({ sort: e.target.value })}
-              className="min-h-10 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-1.5 text-xs font-medium text-ink"
-            >
-              <option value="newest">Newest</option>
-              <option value="closing_soon">Closing soon</option>
-            </select>
-          </div>
+            {/* Quick-access row */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    applyFilterPatch({
+                      category:
+                        filters.category === 'hackathons' ? '' : 'hackathons',
+                      tag: '',
+                    })
+                  }
+                  aria-pressed={filters.category === 'hackathons'}
+                  className={`ofu-btn-interactive inline-flex min-h-10 items-center justify-center rounded-[var(--radius-control)] border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                    filters.category === 'hackathons'
+                      ? 'border-[#FCA311] bg-[#FCA311] text-[#0B1F44]'
+                      : 'border-white/25 bg-white/10 text-white hover:bg-white/20'
+                  }`}
+                >
+                  Hackathons
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen((prev) => !prev)}
+                  aria-expanded={mobileFiltersOpen}
+                  className="ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 lg:hidden cursor-pointer"
+                >
+                  <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{mobileFiltersOpen ? 'Hide filters' : 'More filters'}</span>
+                </button>
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchDraft('');
+                      setLocationDraft('');
+                      onReplaceRoute('/explore');
+                    }}
+                    className="ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-white/25 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-white/15 cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Reset all</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="explore-sort"
+                  className="text-xs font-semibold text-slate-200 whitespace-nowrap"
+                >
+                  Sort by
+                </label>
+                <select
+                  id="explore-sort"
+                  value={filters.sort}
+                  onChange={(e) => applyFilterPatch({ sort: e.target.value })}
+                  className="min-h-10 rounded-[var(--radius-control)] border border-white/25 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1F44]"
+                >
+                  <option value="newest">Newest</option>
+                  <option value="opening_soon">Opening date</option>
+                  <option value="closing_soon">Closing soon</option>
+                </select>
+              </div>
+            </div>
+          </form>
         </div>
-      </form>
+      </section>
 
       {/* Main Two-Column Layout: Filter Sidebar + Results */}
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         <aside
           aria-label="Opportunity filters"
-          className={`lg:col-span-4 rounded-[var(--radius-card)] border border-hairline bg-card p-5 space-y-4 ${
+          className={`lg:col-span-4 rounded-[var(--radius-card)] border border-hairline bg-card p-5 space-y-4 shadow-[0_1px_2px_rgba(11,31,68,0.03)] ${
             mobileFiltersOpen ? 'block' : 'hidden lg:block'
           }`}
         >
           <div className="flex items-center justify-between border-b border-hairline pb-3">
-            <h2 className="font-sans text-base font-semibold text-primary">
+            <h2 className="font-display text-base font-bold text-primary">
               Filter listings
             </h2>
             {hasActiveFilters && (
@@ -524,6 +536,7 @@ export function ExplorePage({
                 className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink"
               >
                 <option value="">All deadlines</option>
+                <option value="opens_soon">Opens soon</option>
                 <option value="open">Currently open</option>
                 <option value="closing_soon">Closing soon (within 14 days)</option>
                 <option value="rolling">Rolling deadline</option>
@@ -671,6 +684,7 @@ export function ExplorePage({
             </>
           )}
         </section>
+      </div>
       </div>
     </div>
   );

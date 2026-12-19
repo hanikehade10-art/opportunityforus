@@ -39,7 +39,7 @@ export function SavedOpportunitiesPage({
       );
       return;
     }
-    setStatusMessage(`Removed "${title}" from your saved list.`);
+    setStatusMessage(`Removed “${title}” from your saved list.`);
   };
 
   return (
@@ -49,23 +49,35 @@ export function SavedOpportunitiesPage({
       onBack={onBack}
       onNavigate={onNavigate}
     >
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-8">
-        <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+      <div className="bg-canvas min-h-[70vh]">
+        <section className="surface-primary ofu-navy-band text-white">
+          <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-5">
+            <div className="[&_button]:text-slate-200 [&_button]:hover:text-white [&_button]:hover:bg-white/10 [&_button]:border-white/25 [&_button]:bg-white/5">
+              <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+            </div>
 
-        <header className="flex flex-col gap-4 border-b border-hairline pb-6 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1.5">
-            <h1 className="text-3xl font-semibold text-primary">
-              Saved opportunities
-            </h1>
-            <p className="text-sm text-ink-muted">
-              Only you can see this list. Keep track of opportunities you want
-              to review or apply to on their official sites.
-            </p>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+                  Private Bookmarks
+                </p>
+                <h1 className="font-display text-3xl font-extrabold text-white sm:text-4xl">
+                  Saved opportunities
+                </h1>
+                <p className="max-w-2xl text-sm text-slate-200">
+                  Only you can see this list. Keep track of opportunities you
+                  want to review or apply to on their official sites.
+                </p>
+              </div>
+              <p className="inline-flex items-center rounded-[var(--radius-control)] border border-white/20 bg-white/10 px-3.5 py-2 text-sm font-bold text-[#FCA311] tabular-nums whitespace-nowrap">
+                {savedItems.length}{' '}
+                {savedItems.length === 1 ? 'saved item' : 'saved items'}
+              </p>
+            </div>
           </div>
-          <p className="text-sm font-semibold text-primary tabular-nums whitespace-nowrap">
-            {savedItems.length} {savedItems.length === 1 ? 'saved item' : 'saved items'}
-          </p>
-        </header>
+        </section>
+
+        <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-6">
 
         {statusMessage && (
           <p
@@ -223,6 +235,7 @@ export function SavedOpportunitiesPage({
             })}
           </ul>
         )}
+      </div>
       </div>
     </ProtectedRouteGate>
   );

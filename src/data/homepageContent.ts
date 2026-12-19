@@ -129,7 +129,7 @@ export const CATEGORIES: CategoryItem[] = [
     id: 'other',
     name: 'Other',
     description:
-      'Emerging professions, cross-sector programmes, and opportunities that cross traditional boundaries.',
+      'Emerging professions, cross-sector programmes, and opportunities that go beyond traditional boundaries.',
     iconName: 'Compass',
   },
 ];

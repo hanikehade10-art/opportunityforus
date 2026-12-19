@@ -63,23 +63,31 @@ export function ForOrganisationsPage({
   };
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-8">
-      <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+    <div className="bg-canvas min-h-[70vh]">
+      <section className="surface-primary ofu-navy-band text-white">
+        <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-5">
+          <div className="[&_button]:text-slate-200 [&_button]:hover:text-white [&_button]:hover:bg-white/10 [&_button]:border-white/25 [&_button]:bg-white/5">
+            <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+          </div>
 
-      <header className="space-y-3 border-b border-hairline pb-6">
-        <div className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
-          <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>For Organisations &amp; Providers</span>
+          <header className="space-y-3 max-w-3xl">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+              <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>For Organisations &amp; Providers</span>
+            </div>
+            <h1 className="font-display text-3xl font-extrabold text-white sm:text-4xl">
+              Share an Opportunity with OpportunityForUs
+            </h1>
+            <p className="text-base leading-relaxed text-slate-200">
+              Companies, nonprofits, schools, trade associations, farming cooperatives,
+              creative hubs, event organisers, and community leaders are welcome to share
+              genuine opportunities—open to people of every background.
+            </p>
+          </header>
         </div>
-        <h1 className="text-3xl font-semibold text-primary sm:text-4xl">
-          Share an Opportunity with OpportunityForUs
-        </h1>
-        <p className="text-base leading-relaxed text-ink">
-          Companies, nonprofits, schools, trade associations, farming cooperatives,
-          creative hubs, event organisers, and community leaders are welcome to share
-          genuine opportunities—open to people of every background.
-        </p>
-      </header>
+      </section>
+
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-6">
 
       <section className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-4">
         <h2 className="text-xl font-semibold text-primary">
@@ -144,7 +152,7 @@ export function ForOrganisationsPage({
           </p>
         </div>
 
-        <pre className="overflow-x-auto rounded-[var(--radius-control)] border border-hairline bg-surface-white p-4 font-sans text-xs leading-relaxed text-ink whitespace-pre-wrap sm:text-sm">
+        <pre className="overflow-x-auto rounded-[var(--radius-control)] border border-hairline bg-canvas p-4 font-sans text-xs leading-relaxed text-ink whitespace-pre-wrap sm:text-sm">
           {SUBMISSION_TEMPLATE}
         </pre>
 
@@ -185,6 +193,7 @@ export function ForOrganisationsPage({
           </a>
         </div>
       </section>
+    </div>
     </div>
   );
 }

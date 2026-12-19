@@ -86,6 +86,7 @@ export interface AdminOpportunityRow {
   amount_min: number | null;
   amount_max: number | null;
   currency: string | null;
+  opens_at: string | null;
   deadline_at: string | null;
   deadline_timezone: string | null;
   is_rolling: boolean;

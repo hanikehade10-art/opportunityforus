@@ -248,19 +248,30 @@ export function AccountPage({
       onBack={onBack}
       onNavigate={onNavigate}
     >
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-8">
-        <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+      <div className="bg-canvas min-h-[70vh]">
+        <section className="surface-primary ofu-navy-band text-white">
+          <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-5">
+            <div className="[&_button]:text-slate-200 [&_button]:hover:text-white [&_button]:hover:bg-white/10 [&_button]:border-white/25 [&_button]:bg-white/5">
+              <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+            </div>
 
-        <header className="space-y-2 border-b border-hairline pb-5">
-          <h1 className="text-3xl font-semibold text-primary">
-            Profile &amp; account
-          </h1>
-          <p className="text-sm text-ink-muted">
-            Update your details at any time. OpportunityForUs is open to
-            everyone—education details and CVs are strictly optional and never
-            required.
-          </p>
-        </header>
+            <div className="space-y-2 max-w-2xl">
+              <p className="text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+                Account Settings
+              </p>
+              <h1 className="font-display text-3xl font-extrabold text-white sm:text-4xl">
+                Profile &amp; account
+              </h1>
+              <p className="text-sm text-slate-200">
+                Update your details at any time. OpportunityForUs is open to
+                everyone—education details and CVs are strictly optional and
+                never required.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-8">
 
         <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
           {/* Editable Profile Form */}
@@ -599,6 +610,7 @@ export function AccountPage({
             </div>
           </aside>
         </div>
+      </div>
       </div>
     </ProtectedRouteGate>
   );

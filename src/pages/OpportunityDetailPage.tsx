@@ -12,6 +12,9 @@ import {
   formatFormatLabel,
   formatFundingText,
   formatLocationOrCountries,
+  formatOpensDateOnly,
+  formatOpensText,
+  formatOpeningAndDeadlineSummary,
   formatShortDate,
 } from '../types/opportunity';
 import { OpportunityBadges } from '../components/OpportunityBadges';
@@ -185,7 +188,7 @@ export function OpportunityDetailPage({
             }}
             className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
           >
-            <span>Browse Explore Opportunities</span>
+            <span>Explore Opportunities</span>
           </a>
         </div>
       </div>
@@ -206,77 +209,91 @@ export function OpportunityDetailPage({
     );
   }
 
+  const opensDateOnly = formatOpensDateOnly(opportunity);
+  const opensText = formatOpensText(opportunity);
+  const isNotOpenYet = Boolean(opportunity.labels.isOpensSoon && opensDateOnly);
+
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-8">
-      {/* Back navigation */}
-      <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
-
-      {/* Sample Notice Banner when is_sample is true */}
-      {opportunity.is_sample && (
-        <div
-          role="note"
-          className="rounded-[var(--radius-control)] border border-primary/35 bg-accent/20 px-4 py-3 text-sm text-ink"
-        >
-          <strong>SAMPLE LISTING:</strong> This is a fictional demonstration
-          record created for testing. Its organisation details and links are
-          non-working placeholders.
-        </div>
-      )}
-
-      {/* Main Header Card */}
-      <header className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 sm:p-8 space-y-5">
-        <OpportunityBadges
-          isSample={opportunity.is_sample}
-          isVerified={opportunity.is_verified}
-          labels={opportunity.labels}
-        />
-
-        <div className="space-y-2">
-          <p className="text-sm font-semibold text-primary">
-            {opportunity.category?.name ?? 'General'}
-            {opportunity.organisation?.name
-              ? ` · ${opportunity.organisation.name}`
-              : ''}
-          </p>
-          <h1 className="text-2xl font-semibold leading-tight text-primary sm:text-4xl">
-            {opportunity.title}
-          </h1>
-          <p className="text-base leading-relaxed text-ink">
-            {opportunity.summary}
-          </p>
-        </div>
-
-        {/* Tags */}
-        {opportunity.tags.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
-            <span className="font-semibold text-primary">Tags:</span>
-            {opportunity.tags.map((tag, idx) => (
-              <span key={tag.id}>
-                <a
-                  href={`/explore?tag=${encodeURIComponent(tag.slug)}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigate(`/explore?tag=${encodeURIComponent(tag.slug)}`);
-                  }}
-                  className="hover:text-primary hover:underline underline-offset-4"
-                >
-                  {tag.name}
-                </a>
-                {idx < opportunity.tags.length - 1 ? ' ·' : ''}
-              </span>
-            ))}
+    <div className="bg-canvas min-h-[70vh]">
+      {/* Midnight Navy Detail Header Band */}
+      <section className="surface-primary ofu-navy-band text-white">
+        <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-5">
+          <div className="[&_button]:text-slate-200 [&_button]:hover:text-white [&_button]:hover:bg-white/10 [&_button]:border-white/25 [&_button]:bg-white/5">
+            <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
           </div>
-        )}
 
-        {/* Primary Action Buttons */}
-        <div className="flex flex-col gap-3 border-t border-hairline pt-5 sm:flex-row sm:flex-wrap sm:items-center">
+          {opportunity.is_sample && (
+            <div
+              role="note"
+              className="rounded-[var(--radius-control)] border border-[#FCA311]/60 bg-[#FCA311]/15 px-4 py-3 text-sm text-white"
+            >
+              <strong className="text-[#FCA311]">SAMPLE LISTING:</strong> This is a
+              fictional demonstration record created for testing. Its organisation
+              details and links are non-working placeholders.
+            </div>
+          )}
+
+          <div className="space-y-3">
+            <OpportunityBadges
+              isSample={opportunity.is_sample}
+              isVerified={opportunity.is_verified}
+              labels={opportunity.labels}
+            />
+
+            <p className="text-sm font-semibold text-[#FCA311]">
+              {opportunity.category?.name ?? 'General'}
+              {opportunity.organisation?.name
+                ? ` · ${opportunity.organisation.name}`
+                : ''}
+            </p>
+            <h1 className="font-display text-2xl font-extrabold leading-tight text-white sm:text-4xl">
+              {opportunity.title}
+            </h1>
+            <p className="max-w-3xl text-base leading-relaxed text-slate-200">
+              {opportunity.summary}
+            </p>
+          </div>
+
+          {/* Tags */}
+          {opportunity.tags.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300">
+              <span className="font-semibold text-white">Tags:</span>
+              {opportunity.tags.map((tag, idx) => (
+                <span key={tag.id}>
+                  <a
+                    href={`/explore?tag=${encodeURIComponent(tag.slug)}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate(`/explore?tag=${encodeURIComponent(tag.slug)}`);
+                    }}
+                    className="hover:text-[#FCA311] hover:underline underline-offset-4"
+                  >
+                    {tag.name}
+                  </a>
+                  {idx < opportunity.tags.length - 1 ? ' ·' : ''}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-6">
+        {/* Elevated Action Strip */}
+        <header className="rounded-[var(--radius-card)] border border-hairline bg-card p-5 sm:p-6 space-y-4 shadow-[0_6px_24px_-16px_rgba(11,31,68,0.18)]">
+          {/* Primary Action Buttons */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <a
             href={opportunity.apply_url}
             target="_blank"
             rel="noopener noreferrer"
             className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
           >
-            <span>Apply on the official site</span>
+            <span>
+              {isNotOpenYet
+                ? `Opens on ${opensDateOnly}`
+                : 'Apply on the official site'}
+            </span>
             <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
           </a>
 
@@ -337,6 +354,20 @@ export function OpportunityDetailPage({
               </a>
             )}
           </div>
+        )}
+
+        {isNotOpenYet && (
+          <p
+            role="note"
+            className="rounded-[var(--radius-control)] border border-primary/35 bg-surface-white px-3.5 py-2.5 text-xs font-semibold text-ink"
+          >
+            Applications are not open yet. They open on {opensDateOnly}
+            {opportunity.deadline_timezone
+              ? ` (${opportunity.deadline_timezone})`
+              : ''}
+            . The official link remains available above so you can review the
+            published details ahead of time.
+          </p>
         )}
 
         <p className="text-xs leading-relaxed text-ink-muted">
@@ -477,7 +508,7 @@ export function OpportunityDetailPage({
                 </h3>
                 <FormattedText
                   text={opportunity.required_documents}
-                  emptyFallback="Not specified by publisher."
+                  emptyFallback="Not specified by the publisher."
                   className="mt-1.5"
                 />
               </div>
@@ -495,7 +526,7 @@ export function OpportunityDetailPage({
                 </h3>
                 <FormattedText
                   text={opportunity.benefits_text}
-                  emptyFallback="See official listing for full benefit details."
+                  emptyFallback="See the official listing for full benefit details."
                   className="mt-1.5"
                 />
               </div>
@@ -513,7 +544,7 @@ export function OpportunityDetailPage({
                 </h3>
                 <FormattedText
                   text={opportunity.application_instructions}
-                  emptyFallback='Review the eligibility details and required documents above, then use the "Apply on the official site" button to submit your application directly with the publisher.'
+                  emptyFallback="Review the eligibility details and required documents above, then use the “Apply on the official site” button to submit your application directly with the publisher."
                 />
                 <div className="flex flex-wrap gap-4 pt-1 text-xs">
                   <a
@@ -543,10 +574,25 @@ export function OpportunityDetailPage({
         {/* Key Facts Sidebar */}
         <aside className="lg:col-span-4 space-y-6">
           <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-4">
-            <h2 className="font-sans text-base font-semibold text-primary">
-              Key details
-            </h2>
+            <div className="space-y-1">
+              <h2 className="font-sans text-base font-semibold text-primary">
+                Key details
+              </h2>
+              {opensText && (
+                <p className="text-xs font-semibold text-primary">
+                  {formatOpeningAndDeadlineSummary(opportunity)}
+                </p>
+              )}
+            </div>
             <dl className="space-y-3 text-sm">
+              {opensText && (
+                <div className="border-b border-hairline pb-2.5">
+                  <dt className="text-xs font-semibold text-ink-muted">
+                    Applications open
+                  </dt>
+                  <dd className="mt-0.5 font-medium text-ink">{opensText}</dd>
+                </div>
+              )}
               <div className="border-b border-hairline pb-2.5">
                 <dt className="text-xs font-semibold text-ink-muted">Deadline</dt>
                 <dd className="mt-0.5 font-medium text-ink">
@@ -556,7 +602,7 @@ export function OpportunityDetailPage({
               <div className="border-b border-hairline pb-2.5">
                 <dt className="text-xs font-semibold text-ink-muted">Duration</dt>
                 <dd className="mt-0.5 text-ink">
-                  {opportunity.duration_text || 'Not specified by publisher'}
+                  {opportunity.duration_text || 'Not specified by the publisher'}
                 </dd>
               </div>
               <div className="border-b border-hairline pb-2.5">
@@ -667,6 +713,7 @@ export function OpportunityDetailPage({
             </div>
           </div>
         </aside>
+      </div>
       </div>
     </div>
   );

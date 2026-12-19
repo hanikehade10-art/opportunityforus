@@ -94,18 +94,29 @@ export function ContactPage({
   const previewFaqs = OFU_FAQS.slice(0, 4);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-10">
-      <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+    <div className="bg-canvas min-h-[70vh]">
+      <section className="surface-primary ofu-navy-band text-white">
+        <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-5">
+          <div className="[&_button]:text-slate-200 [&_button]:hover:text-white [&_button]:hover:bg-white/10 [&_button]:border-white/25 [&_button]:bg-white/5">
+            <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+          </div>
 
-      <header className="space-y-3 border-b border-hairline pb-6">
-        <h1 className="text-3xl font-semibold text-primary sm:text-4xl">
-          Contact OpportunityForUs
-        </h1>
-        <p className="max-w-2xl text-base leading-relaxed text-ink-muted">
-          Questions, feedback, listing corrections, organisation enquiries, or technical
-          issues can all be sent to our official team inbox.
-        </p>
-      </header>
+          <header className="space-y-2.5 max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+              Get in Touch
+            </p>
+            <h1 className="font-display text-3xl font-extrabold text-white sm:text-4xl">
+              Contact OpportunityForUs
+            </h1>
+            <p className="text-base leading-relaxed text-slate-200">
+              Questions, feedback, listing corrections, organisation enquiries, or technical
+              issues can all be sent to our official team inbox.
+            </p>
+          </header>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-10">
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         {/* Direct Contact Form */}
@@ -408,6 +419,7 @@ export function ContactPage({
           ))}
         </div>
       </section>
+    </div>
     </div>
   );
 }

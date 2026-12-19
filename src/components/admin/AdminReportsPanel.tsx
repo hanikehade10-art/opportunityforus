@@ -171,7 +171,7 @@ export function AdminReportsPanel({
                   onClick={() => void handleAction(rep, 'reviewing')}
                   className="ofu-btn-interactive min-h-10 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 text-xs font-semibold text-primary hover:border-primary/40 disabled:opacity-60 cursor-pointer"
                 >
-                  Mark Reviewed
+                  Mark reviewed
                 </button>
                 <button
                   type="button"
@@ -179,7 +179,7 @@ export function AdminReportsPanel({
                   onClick={() => void handleAction(rep, 'resolved')}
                   className="ofu-btn-interactive min-h-10 rounded-[var(--radius-control)] bg-primary px-3.5 text-xs font-semibold text-surface-white hover:bg-primary-hover disabled:opacity-60 cursor-pointer"
                 >
-                  Mark Acted on
+                  Mark acted on
                 </button>
                 <button
                   type="button"

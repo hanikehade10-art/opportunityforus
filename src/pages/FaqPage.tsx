@@ -13,18 +13,29 @@ export function FaqPage({ hasPreviousPage, onBack, onNavigate }: FaqPageProps) {
   const [openId, setOpenId] = useState<string | null>(OFU_FAQS[0].id);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-8">
-      <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+    <div className="bg-canvas min-h-[70vh]">
+      <section className="surface-primary ofu-navy-band text-white">
+        <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-5">
+          <div className="[&_button]:text-slate-200 [&_button]:hover:text-white [&_button]:hover:bg-white/10 [&_button]:border-white/25 [&_button]:bg-white/5">
+            <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+          </div>
 
-      <header className="space-y-3 border-b border-hairline pb-6">
-        <h1 className="text-3xl font-semibold text-primary sm:text-4xl">
-          Frequently Asked Questions
-        </h1>
-        <p className="text-base leading-relaxed text-ink-muted">
-          Plain-language answers about who OpportunityForUs is for, how listings are
-          checked, saving opportunities, reporting issues, and sharing programmes.
-        </p>
-      </header>
+          <header className="space-y-2.5 max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+              Help Centre
+            </p>
+            <h1 className="font-display text-3xl font-extrabold text-white sm:text-4xl">
+              Frequently Asked Questions
+            </h1>
+            <p className="text-base leading-relaxed text-slate-200">
+              Plain-language answers about who OpportunityForUs is for, how listings are
+              checked, saving opportunities, reporting issues, and sharing programmes.
+            </p>
+          </header>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-8">
 
       <section aria-label="Questions and answers" className="space-y-3">
         {OFU_FAQS.map((item) => {
@@ -110,6 +121,7 @@ export function FaqPage({ hasPreviousPage, onBack, onNavigate }: FaqPageProps) {
           </a>
         </div>
       </section>
+    </div>
     </div>
   );
 }

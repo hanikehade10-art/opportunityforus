@@ -132,63 +132,72 @@ export function DashboardPage({
       onBack={onBack}
       onNavigate={onNavigate}
     >
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-8">
-        <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
-
-        {/* Welcome Header */}
-        <header className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 sm:p-8 space-y-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="space-y-1.5">
-              <h1 className="text-2xl font-semibold text-primary sm:text-3xl">
-                Welcome, {profile?.display_name || user?.email || 'Member'}
-              </h1>
-              <p className="text-sm text-ink-muted">
-                {profile?.country ? profile.country : 'Worldwide'}
-                {' · '}
-                <span className="tabular-nums font-semibold text-primary">
-                  {savedCount}
-                </span>{' '}
-                {savedCount === 1 ? 'saved opportunity' : 'saved opportunities'}
-                {profile?.interests && profile.interests.length > 0
-                  ? ` · Focus: ${profile.interests.slice(0, 3).join(', ')}`
-                  : ''}
-              </p>
+      <div className="bg-canvas min-h-[70vh]">
+        {/* Midnight Navy Welcome Banner */}
+        <section className="surface-primary ofu-navy-band text-white">
+          <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-5">
+            <div className="[&_button]:text-slate-200 [&_button]:hover:text-white [&_button]:hover:bg-white/10 [&_button]:border-white/25 [&_button]:bg-white/5">
+              <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
             </div>
 
-            <div className="flex flex-wrap gap-2.5">
-              <a
-                href="/saved"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/saved');
-                }}
-                className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover whitespace-nowrap"
-              >
-                <Bookmark className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Saved ({savedCount})</span>
-              </a>
-              <a
-                href="/account"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/account');
-                }}
-                className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2 text-sm font-semibold text-primary hover:border-primary/40 whitespace-nowrap"
-              >
-                <UserCog className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Edit profile</span>
-              </a>
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-primary px-4 py-2 text-sm font-semibold text-surface-white hover:bg-primary-hover whitespace-nowrap cursor-pointer"
-              >
-                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Log out</span>
-              </button>
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+                  Personal Dashboard
+                </p>
+                <h1 className="font-display text-2xl font-extrabold text-white sm:text-3xl lg:text-4xl">
+                  Welcome, {profile?.display_name || user?.email || 'Member'}
+                </h1>
+                <p className="text-sm text-slate-200">
+                  {profile?.country ? profile.country : 'Worldwide'}
+                  {' · '}
+                  <span className="tabular-nums font-bold text-[#FCA311]">
+                    {savedCount}
+                  </span>{' '}
+                  {savedCount === 1 ? 'saved opportunity' : 'saved opportunities'}
+                  {profile?.interests && profile.interests.length > 0
+                    ? ` · Focus: ${profile.interests.slice(0, 3).join(', ')}`
+                    : ''}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2.5">
+                <a
+                  href="/saved"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/saved');
+                  }}
+                  className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-[#FCA311] px-4 py-2 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] whitespace-nowrap"
+                >
+                  <Bookmark className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Saved ({savedCount})</span>
+                </a>
+                <a
+                  href="/account"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/account');
+                  }}
+                  className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 whitespace-nowrap"
+                >
+                  <UserCog className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Edit profile</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] border border-white/25 bg-white/5 px-4 py-2 text-sm font-semibold text-slate-100 hover:bg-white/15 whitespace-nowrap cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Log out</span>
+                </button>
+              </div>
             </div>
           </div>
-        </header>
+        </section>
+
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-8">
 
         {errorMsg && (
           <p
@@ -386,6 +395,7 @@ export function DashboardPage({
             </div>
           )}
         </section>
+      </div>
       </div>
     </ProtectedRouteGate>
   );

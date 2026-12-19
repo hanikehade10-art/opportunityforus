@@ -9,23 +9,31 @@ interface AboutPageProps {
 
 export function AboutPage({ hasPreviousPage, onBack, onNavigate }: AboutPageProps) {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-8">
-      <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+    <div className="bg-canvas min-h-[70vh]">
+      <section className="surface-primary ofu-navy-band text-white">
+        <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-5">
+          <div className="[&_button]:text-slate-200 [&_button]:hover:text-white [&_button]:hover:bg-white/10 [&_button]:border-white/25 [&_button]:bg-white/5">
+            <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+          </div>
 
-      <header className="space-y-3 border-b border-hairline pb-6">
-        <p className="text-sm font-semibold text-primary">
-          Built in Nigeria. Open to everyone. Designed for global impact.
-        </p>
-        <h1 className="text-3xl font-semibold text-primary sm:text-4xl">
-          About OpportunityForUs (OFU)
-        </h1>
-        <p className="text-base leading-relaxed text-ink">
-          Opportunities Without Limits. OpportunityForUs brings genuine opportunities
-          across education, work, funding, skilled trades, agriculture, creative
-          industries, hackathons, competitions, business, and community impact into one
-          clear, plain-language directory.
-        </p>
-      </header>
+          <header className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+              Built in Nigeria. Open to everyone. Designed for global impact.
+            </p>
+            <h1 className="font-display text-3xl font-extrabold text-white sm:text-4xl">
+              About OpportunityForUs (OFU)
+            </h1>
+            <p className="max-w-3xl text-base leading-relaxed text-slate-200">
+              Opportunities Without Limits. OpportunityForUs brings genuine opportunities
+              across education, work, funding, skilled trades, agriculture, creative
+              industries, hackathons, competitions, business, and community impact into one
+              clear, plain-language directory.
+            </p>
+          </header>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-6">
 
       <section className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-3">
         <div className="flex items-center gap-2.5 text-primary">
@@ -131,6 +139,7 @@ export function AboutPage({ hasPreviousPage, onBack, onNavigate }: AboutPageProp
           For Organisations
         </a>
       </section>
+    </div>
     </div>
   );
 }

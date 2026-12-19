@@ -38,7 +38,7 @@ export const OFU_FAQS: FaqItem[] = [
     id: 'what-types-listed',
     question: 'What types of opportunities can I find here?',
     answer:
-      'You can browse 13 active categories including Scholarships & Education, Grants & Funding, Jobs & Careers, Training & Fellowships, Competitions, Hackathons, Business & Entrepreneurship, Skilled Trades & Services, Agriculture & Farming, Creative & Media, Community & Volunteering, Internships, and General Opportunities.',
+      'You can browse 13 active categories, including Scholarships & Education, Grants & Funding, Jobs & Careers, Training & Fellowships, Competitions, Hackathons, Business & Entrepreneurship, Skilled Trades & Services, Agriculture & Farming, Creative & Media, Community & Volunteering, Internships, and General Opportunities.',
     category: 'Using OpportunityForUs',
   },
   {
@@ -59,7 +59,7 @@ export const OFU_FAQS: FaqItem[] = [
     id: 'report-listing',
     question: 'How do I report a suspicious, expired, or inaccurate listing?',
     answer:
-      'Open the listing’s detail page and choose "Report this listing." Pick a reason, share any helpful context, and submit it. Our team reviews every report and records what action was taken.',
+      'Open the listing’s detail page and choose “Report this listing”. Pick a reason, share any helpful context, and submit it. Our team reviews every report and records what action was taken.',
     category: 'Trust & Safety',
   },
   {
@@ -73,7 +73,7 @@ export const OFU_FAQS: FaqItem[] = [
     id: 'organisations-submit',
     question: 'How can an organisation submit an opportunity?',
     answer:
-      'Visit the "For Organisations" page to see what details to prepare, then send your official programme link, eligibility details, deadline, and time zone to hello.opportunityforus@gmail.com for review.',
+      'Visit the “For Organisations” page to see what details to prepare, then send your official programme link, eligibility details, deadline, and time zone to hello.opportunityforus@gmail.com for review.',
     category: 'Organisations',
   },
 ];

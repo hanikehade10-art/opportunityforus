@@ -8,10 +8,6 @@ import {
 } from 'lucide-react';
 import { HighlightsStats } from '../types/opportunity';
 
-/**
- * Detects user reduced-motion preference or slow/data-saver mobile connections
- * so animations automatically turn off when conserving battery or data.
- */
 export function useShouldLimitMotion(): boolean {
   const [limit, setLimit] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -53,46 +49,42 @@ export function useShouldLimitMotion(): boolean {
 
 const SHOWCASE_CARDS = [
   {
-    id: 'scholarship',
-    label: 'Scholarship',
-    title: 'Study Support Grant',
-    meta: 'Education · Open worldwide',
+    id: 'education',
+    label: 'Scholarships',
+    title: 'Education & Study Funding',
+    meta: 'Degrees, fellowships & training',
     href: '/explore?category=education',
-    accentBorder: 'border-l-[#064e3b]',
-    iconBg: 'bg-[#064e3b] text-white',
+    iconBg: 'bg-[#0B1F44] text-white',
     floatClass: 'ofu-float-a',
     Icon: GraduationCap,
   },
   {
-    id: 'farm-grant',
-    label: 'Farm grant',
-    title: 'Equipment & Seed Fund',
-    meta: 'Agriculture · Local farmers',
+    id: 'agriculture',
+    label: 'Agriculture',
+    title: 'Farming & Agribusiness',
+    meta: 'Grants, loans & equipment',
     href: '/explore?category=agriculture',
-    accentBorder: 'border-l-[#064e3b]',
-    iconBg: 'bg-[#F3F4F6] text-[#064e3b] border border-[#064e3b]/40',
+    iconBg: 'bg-[#EEF2FA] text-[#4B6CB7] border border-[#4B6CB7]/25',
     floatClass: 'ofu-float-b',
     Icon: Sprout,
   },
   {
-    id: 'hackathon',
-    label: 'Hackathon',
-    title: 'Low-Data Build Sprint',
-    meta: 'Hackathons · Online & in person',
+    id: 'hackathons',
+    label: 'Competitions',
+    title: 'Hackathons & Innovation',
+    meta: 'Online & global challenges',
     href: '/explore?category=hackathons',
-    accentBorder: 'border-l-[#F5B21B]',
-    iconBg: 'bg-[#F5B21B] text-[#111827]',
+    iconBg: 'bg-[#FCA311] text-[#0B1F44]',
     floatClass: 'ofu-float-c',
     Icon: Lightbulb,
   },
   {
-    id: 'tailoring',
-    label: 'Tailoring contract',
-    title: 'Uniform Supply Open Call',
-    meta: 'Trades & services · Local',
+    id: 'trades',
+    label: 'Trades & Skills',
+    title: 'Artisans & Contracts',
+    meta: 'Tenders, apprenticeships & work',
     href: '/explore?category=trades-and-services',
-    accentBorder: 'border-l-[#b45309]',
-    iconBg: 'bg-[#fef3c7] text-[#78350f] border border-[#b45309]/30',
+    iconBg: 'bg-[#F1F5F9] text-[#0B1F44] border border-[#E2E8F0]',
     floatClass: 'ofu-float-d',
     Icon: Wrench,
   },
@@ -100,13 +92,15 @@ const SHOWCASE_CARDS = [
 
 export function HeroFloatingCards({
   onNavigate,
+  entered = true,
 }: {
   onNavigate: (path: string) => void;
+  entered?: boolean;
 }) {
   return (
     <div
-      aria-label="Example opportunity categories"
-      className="ofu-hero-showcase grid grid-cols-2 gap-3 sm:gap-4 lg:gap-4"
+      aria-label="Popular opportunity pathways"
+      className="ofu-hero-showcase grid grid-cols-2 gap-3.5 sm:gap-4"
     >
       {SHOWCASE_CARDS.map((card, index) => {
         const Icon = card.Icon;
@@ -121,35 +115,44 @@ export function HeroFloatingCards({
 
         return (
           <div key={card.id} className={offsetClass}>
-            <button
-              type="button"
-              onClick={() => onNavigate(card.href)}
-              className={`${card.floatClass} ${card.accentBorder} ofu-home-card-tap group flex h-full w-full flex-col justify-between rounded-[var(--radius-card)] border border-hairline border-l-4 bg-surface-white p-3.5 sm:p-4 text-left shadow-sm cursor-pointer`}
+            <div
+              style={
+                entered ? { animationDelay: `${180 + index * 80}ms` } : undefined
+              }
+              className={`h-full ${
+                entered ? 'ofu-hero-card-land' : 'ofu-hero-pending'
+              }`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <span
-                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] ${card.iconBg}`}
-                >
-                  <Icon className="h-4.5 w-4.5" aria-hidden="true" />
-                </span>
-                <ArrowUpRight
-                  className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
-                  aria-hidden="true"
-                />
-              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate(card.href)}
+                className={`${card.floatClass} ofu-home-card-tap group flex h-full w-full flex-col justify-between rounded-[var(--radius-card)] border border-white/15 bg-white p-4 sm:p-5 text-left shadow-[0_20px_40px_-20px_rgba(0,0,0,0.45)] cursor-pointer`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span
+                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] ${card.iconBg}`}
+                  >
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <ArrowUpRight
+                    className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#0B1F44]"
+                    aria-hidden="true"
+                  />
+                </div>
 
-              <div className="mt-3 space-y-0.5">
-                <p className="text-xs font-semibold text-primary">
-                  {card.label}
-                </p>
-                <p className="text-sm font-semibold leading-snug text-ink">
-                  {card.title}
-                </p>
-                <p className="text-xs leading-snug text-ink-muted">
-                  {card.meta}
-                </p>
-              </div>
-            </button>
+                <div className="mt-4 space-y-1">
+                  <p className="text-xs font-semibold text-[#4B6CB7]">
+                    {card.label}
+                  </p>
+                  <p className="font-display text-sm sm:text-[15px] font-bold leading-snug text-[#0B1F44]">
+                    {card.title}
+                  </p>
+                  <p className="text-xs leading-snug text-ink-muted">
+                    {card.meta}
+                  </p>
+                </div>
+              </button>
+            </div>
           </div>
         );
       })}
@@ -183,7 +186,6 @@ function AnimatedStatValue({
 
     const step = (now: number) => {
       const progress = Math.min(1, (now - start) / duration);
-      // Cubic ease-out for crisp natural settling
       const eased = 1 - Math.pow(1 - progress, 3);
       setValue(Math.round(eased * target));
       if (progress < 1) {
@@ -247,15 +249,15 @@ export function LiveCountersStrip({
   return (
     <section
       aria-label="Live directory snapshot"
-      className="border-b border-hairline bg-card"
+      className="border-b border-hairline bg-white"
     >
       <div
         ref={stripRef}
         className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8"
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
-          <div className="rounded-[var(--radius-card)] border border-hairline bg-surface-white px-5 py-4">
-            <p className="font-display text-3xl font-semibold text-primary sm:text-4xl">
+        <div className="grid grid-cols-1 divide-y divide-hairline sm:grid-cols-3 sm:divide-y-0 sm:divide-x">
+          <div className="py-4 sm:py-1 sm:pr-8">
+            <p className="font-display text-3xl font-extrabold text-[#0B1F44] sm:text-4xl">
               {loading && !stats ? (
                 <span className="ofu-skeleton inline-block h-9 w-16 align-middle" />
               ) : (
@@ -266,14 +268,14 @@ export function LiveCountersStrip({
                 />
               )}
             </p>
-            <p className="mt-1 text-sm font-medium text-ink">
+            <p className="mt-1 text-sm font-semibold text-ink">
               Published opportunities
             </p>
             <p className="text-xs text-ink-muted">Live from the directory</p>
           </div>
 
-          <div className="rounded-[var(--radius-card)] border border-hairline bg-surface-white px-5 py-4">
-            <p className="font-display text-3xl font-semibold text-primary sm:text-4xl">
+          <div className="py-4 sm:py-1 sm:px-8">
+            <p className="font-display text-3xl font-extrabold text-[#0B1F44] sm:text-4xl">
               {loading && !stats ? (
                 <span className="ofu-skeleton inline-block h-9 w-14 align-middle" />
               ) : (
@@ -284,16 +286,16 @@ export function LiveCountersStrip({
                 />
               )}
             </p>
-            <p className="mt-1 text-sm font-medium text-ink">
+            <p className="mt-1 text-sm font-semibold text-ink">
               Active categories
             </p>
             <p className="text-xs text-ink-muted">
-              From trades &amp; farming to hackathons
+              From scholarships and work to trades
             </p>
           </div>
 
-          <div className="rounded-[var(--radius-card)] border border-hairline bg-surface-white px-5 py-4">
-            <p className="font-display text-3xl font-semibold text-primary sm:text-4xl">
+          <div className="py-4 sm:py-1 sm:pl-8">
+            <p className="font-display text-3xl font-extrabold text-[#0B1F44] sm:text-4xl">
               {loading && !stats ? (
                 <span className="ofu-skeleton inline-block h-9 w-16 align-middle" />
               ) : (
@@ -305,7 +307,7 @@ export function LiveCountersStrip({
                 />
               )}
             </p>
-            <p className="mt-1 text-sm font-medium text-ink">
+            <p className="mt-1 text-sm font-semibold text-ink">
               Eligible countries
             </p>
             <p className="text-xs text-ink-muted">
@@ -357,7 +359,6 @@ export function ScrollRevealItem({
     );
     observer.observe(el);
 
-    // Safety fallback so content is never stuck hidden on unusual mobile viewports
     const fallbackTimer = window.setTimeout(() => setRevealed(true), 2200);
 
     return () => {

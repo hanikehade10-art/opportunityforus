@@ -38,6 +38,8 @@ export interface OpportunityLabels {
   isExpired: boolean;
   isClosingSoon: boolean;
   isRecentlyAdded: boolean;
+  isOpensSoon: boolean;
+  isOpenNow: boolean;
 }
 
 export interface OpportunitySummary {
@@ -53,6 +55,7 @@ export interface OpportunitySummary {
   amount_min: number | null;
   amount_max: number | null;
   currency: string | null;
+  opens_at: string | null;
   deadline_at: string | null;
   deadline_timezone: string | null;
   is_rolling: boolean;
@@ -124,6 +127,7 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function computeOpportunityLabels(
   input: {
+    opens_at?: string | null;
     deadline_at: string | null;
     is_rolling: boolean;
     published_at: string | null;
@@ -134,16 +138,33 @@ export function computeOpportunityLabels(
   let isExpired = false;
   let isClosingSoon = false;
   let isRecentlyAdded = false;
+  let isOpensSoon = false;
+  let isOpenNow = false;
 
+  const opensMs =
+    input.opens_at && !Number.isNaN(Date.parse(input.opens_at))
+      ? Date.parse(input.opens_at)
+      : null;
+
+  let deadlineMs: number | null = null;
   if (!input.is_rolling && input.deadline_at) {
-    const deadlineMs = Date.parse(input.deadline_at);
-    if (!Number.isNaN(deadlineMs)) {
+    const parsedDeadline = Date.parse(input.deadline_at);
+    if (!Number.isNaN(parsedDeadline)) {
+      deadlineMs = parsedDeadline;
       const diff = deadlineMs - nowMs;
       if (diff < 0) {
         isExpired = true;
       } else if (diff <= FOURTEEN_DAYS_MS) {
         isClosingSoon = true;
       }
+    }
+  }
+
+  if (opensMs !== null) {
+    if (opensMs > nowMs) {
+      isOpensSoon = true;
+    } else if (!isExpired && (input.is_rolling || deadlineMs === null || nowMs <= deadlineMs)) {
+      isOpenNow = true;
     }
   }
 
@@ -154,7 +175,7 @@ export function computeOpportunityLabels(
     }
   }
 
-  return { isExpired, isClosingSoon, isRecentlyAdded };
+  return { isExpired, isClosingSoon, isRecentlyAdded, isOpensSoon, isOpenNow };
 }
 
 export function formatFundingText(item: {
@@ -181,6 +202,48 @@ export function formatFundingText(item: {
   return typeLabel;
 }
 
+function formatInZone(
+  dateValue: string | null,
+  timeZone?: string | null
+): string | null {
+  if (!dateValue) return null;
+  const date = new Date(dateValue);
+  if (Number.isNaN(date.getTime())) return null;
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: timeZone || 'UTC',
+    }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(date);
+  }
+}
+
+export function formatOpensDateOnly(item: {
+  opens_at: string | null;
+  deadline_timezone: string | null;
+}): string | null {
+  return formatInZone(item.opens_at, item.deadline_timezone);
+}
+
+export function formatOpensText(item: {
+  opens_at: string | null;
+  deadline_timezone: string | null;
+}): string | null {
+  const formatted = formatInZone(item.opens_at, item.deadline_timezone);
+  if (!formatted) return null;
+  return item.deadline_timezone
+    ? `${formatted} (${item.deadline_timezone})`
+    : formatted;
+}
+
 export function formatDeadlineText(item: {
   deadline_at: string | null;
   deadline_timezone: string | null;
@@ -189,22 +252,33 @@ export function formatDeadlineText(item: {
   if (item.is_rolling) {
     return 'Rolling deadline (open until filled)';
   }
-  if (!item.deadline_at) {
+  const formatted = formatInZone(item.deadline_at, item.deadline_timezone);
+  if (!formatted) {
     return 'Not specified';
   }
-  const date = new Date(item.deadline_at);
-  if (Number.isNaN(date.getTime())) {
-    return 'Not specified';
-  }
-  const formatted = new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: item.deadline_timezone || 'UTC',
-  }).format(date);
   return item.deadline_timezone
     ? `${formatted} (${item.deadline_timezone})`
     : formatted;
+}
+
+export function formatOpeningAndDeadlineSummary(item: {
+  opens_at: string | null;
+  deadline_at: string | null;
+  deadline_timezone: string | null;
+  is_rolling: boolean;
+}): string {
+  const opensFormatted = formatInZone(item.opens_at, item.deadline_timezone);
+  if (!opensFormatted) {
+    return formatDeadlineText(item);
+  }
+  if (item.is_rolling) {
+    return `Opens ${opensFormatted} · Rolling deadline`;
+  }
+  const closesFormatted = formatInZone(item.deadline_at, item.deadline_timezone);
+  if (closesFormatted) {
+    return `Opens ${opensFormatted} · Closes ${closesFormatted}`;
+  }
+  return `Opens ${opensFormatted}`;
 }
 
 export function formatShortDate(dateValue: string | null): string {

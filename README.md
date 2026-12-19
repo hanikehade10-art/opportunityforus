@@ -28,14 +28,15 @@ Educational background, qualifications, profession, skill level, social status, 
 
 Defined in `src/index.css`:
 
-- **Primary Deep Green (headers, buttons, footer, links, hero, timeline, scale card, preloader):** `#064e3b`
-- **Primary Deep Green Hover:** `#043927`
-- **Accent Warm Gold (highlights & key buttons with `#111827` dark text; never gold text on white):** `#F5B21B`
-- **Accent Gold Hover (keep `#111827` text; `#064e3b` on `#D99A0F` fails 4.5:1):** `#D99A0F`
-- **Page & Card Background:** `#FFFFFF` (with `2px` `#E5E7EB` border)
-- **Section, Card & Input Surface:** `#F3F4F6`
-- **Body Text:** `#111827`
-- **Muted Text:** `#374151`
+- **Midnight Navy (primary brand identity, headers, dark sections, footer, headings):** `#0B1F44`
+- **Midnight Navy Hover:** `#071633`
+- **Gold (primary CTA buttons, highlights, active accents — always `#0B1F44` text on Gold):** `#FCA311`
+- **Gold Hover:** `#E5920A`
+- **Ivory (main page background & breathing space):** `#F8FAFC`
+- **Slate Blue (secondary accents, links, verified marks, orbital motifs):** `#4B6CB7`
+- **White (cards, elevated surfaces, text on Midnight Navy):** `#FFFFFF`
+- **Body Text:** `#0F172A`
+- **Muted Text:** `#475569`
 
 ---
 

@@ -141,6 +141,9 @@ export function AdminListingForm({
   const [currency, setCurrency] = useState(initialItem?.currency ?? 'USD');
 
   const [isRolling, setIsRolling] = useState(initialItem?.is_rolling ?? false);
+  const [opensAt, setOpensAt] = useState(
+    toDatetimeLocalValue(initialItem?.opens_at ?? null)
+  );
   const [deadlineAt, setDeadlineAt] = useState(
     toDatetimeLocalValue(initialItem?.deadline_at ?? null)
   );
@@ -244,6 +247,16 @@ export function AdminListingForm({
       }
     }
 
+    if (
+      !isRolling &&
+      opensAt &&
+      deadlineAt &&
+      new Date(opensAt).getTime() >= new Date(deadlineAt).getTime()
+    ) {
+      setErrorMsg('The applications open date must be before the deadline.');
+      return;
+    }
+
     const payload: Record<string, unknown> = {
       title: title.trim(),
       slug: (slug || slugifyDraft(title)).trim(),
@@ -269,8 +282,12 @@ export function AdminListingForm({
       amount_max: amountMax.trim() ? Number(amountMax) : null,
       currency: currency.trim() || null,
       is_rolling: isRolling,
+      opens_at: opensAt ? new Date(opensAt).toISOString() : null,
       deadline_at: !isRolling && deadlineAt ? new Date(deadlineAt).toISOString() : null,
-      deadline_timezone: !isRolling && deadlineTimezone.trim() ? deadlineTimezone.trim() : null,
+      deadline_timezone:
+        (!isRolling || Boolean(opensAt)) && deadlineTimezone.trim()
+          ? deadlineTimezone.trim()
+          : null,
       last_checked_at: lastCheckedAt ? new Date(lastCheckedAt).toISOString() : null,
       status,
       is_sample: isSample,
@@ -709,40 +726,53 @@ export function AdminListingForm({
           </label>
         </div>
 
-        {!isRolling && (
-          <>
-            <div className="space-y-1.5">
-              <label htmlFor="admin-opp-deadline" className="block text-xs font-semibold text-primary">
-                Deadline date &amp; time
-              </label>
-              <input
-                id="admin-opp-deadline"
-                type="datetime-local"
-                value={deadlineAt}
-                onChange={(e) => setDeadlineAt(e.target.value)}
-                className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink"
-              />
-            </div>
+        <div className="space-y-1.5">
+          <label htmlFor="admin-opp-opens" className="block text-xs font-semibold text-primary">
+            Applications open date &amp; time (optional)
+          </label>
+          <input
+            id="admin-opp-opens"
+            type="datetime-local"
+            value={opensAt}
+            onChange={(e) => setOpensAt(e.target.value)}
+            className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink"
+          />
+        </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="admin-opp-tz" className="block text-xs font-semibold text-primary">
-                Deadline time zone
-              </label>
-              <input
-                id="admin-opp-tz"
-                list="ofu-timezones"
-                value={deadlineTimezone}
-                onChange={(e) => setDeadlineTimezone(e.target.value)}
-                placeholder="Africa/Lagos"
-                className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink"
-              />
-              <datalist id="ofu-timezones">
-                {COMMON_TIMEZONES.map((tz) => (
-                  <option key={tz} value={tz} />
-                ))}
-              </datalist>
-            </div>
-          </>
+        {!isRolling && (
+          <div className="space-y-1.5">
+            <label htmlFor="admin-opp-deadline" className="block text-xs font-semibold text-primary">
+              Deadline date &amp; time
+            </label>
+            <input
+              id="admin-opp-deadline"
+              type="datetime-local"
+              value={deadlineAt}
+              onChange={(e) => setDeadlineAt(e.target.value)}
+              className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink"
+            />
+          </div>
+        )}
+
+        {(!isRolling || Boolean(opensAt)) && (
+          <div className="space-y-1.5">
+            <label htmlFor="admin-opp-tz" className="block text-xs font-semibold text-primary">
+              Time zone (opening &amp; deadline)
+            </label>
+            <input
+              id="admin-opp-tz"
+              list="ofu-timezones"
+              value={deadlineTimezone}
+              onChange={(e) => setDeadlineTimezone(e.target.value)}
+              placeholder="Africa/Lagos"
+              className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink"
+            />
+            <datalist id="ofu-timezones">
+              {COMMON_TIMEZONES.map((tz) => (
+                <option key={tz} value={tz} />
+              ))}
+            </datalist>
+          </div>
         )}
 
         <div className="space-y-1.5">

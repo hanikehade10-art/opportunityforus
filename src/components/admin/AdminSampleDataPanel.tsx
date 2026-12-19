@@ -51,8 +51,8 @@ export function AdminSampleDataPanel({
     const count = res.data?.affectedCount ?? 0;
     const actionText =
       confirmMode === 'delete'
-        ? `Permanently deleted ${count} sample listing(s).`
-        : `Hid (archived) ${count} sample listing(s).`;
+        ? `Permanently deleted ${count} sample ${count === 1 ? 'listing' : 'listings'}.`
+        : `Hid (archived) ${count} sample ${count === 1 ? 'listing' : 'listings'}.`;
 
     setConfirmMode(null);
     setConfirmInput('');
@@ -150,7 +150,7 @@ export function AdminSampleDataPanel({
             </h3>
             <p className="text-sm leading-relaxed text-red-900">
               {confirmMode === 'delete'
-                ? `This will permanently delete all ${status.totalSample} listing(s) marked SAMPLE and cannot be undone.`
+                ? `This will permanently delete all ${status.totalSample} ${status.totalSample === 1 ? 'listing' : 'listings'} marked SAMPLE and cannot be undone.`
                 : `This will archive all visible SAMPLE listings so visitors no longer see them. You can republish them later if needed.`}
             </p>
           </div>

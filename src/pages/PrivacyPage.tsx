@@ -12,21 +12,29 @@ export function PrivacyPage({
   onNavigate,
 }: PrivacyPageProps) {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-8">
-      <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+    <div className="bg-canvas min-h-[70vh]">
+      <section className="surface-primary ofu-navy-band text-white">
+        <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-5">
+          <div className="[&_button]:text-slate-200 [&_button]:hover:text-white [&_button]:hover:bg-white/10 [&_button]:border-white/25 [&_button]:bg-white/5">
+            <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+          </div>
 
-      <header className="space-y-2 border-b border-hairline pb-6">
-        <p className="text-xs font-semibold text-primary">
-          Last updated: December 2026
-        </p>
-        <h1 className="text-3xl font-semibold text-primary sm:text-4xl">
-          Privacy Policy
-        </h1>
-        <p className="text-base leading-relaxed text-ink-muted">
-          OpportunityForUs respects your privacy. Here is what we collect, why we
-          collect it, and how you stay in control—written in plain language.
-        </p>
-      </header>
+          <header className="space-y-2.5 max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+              Last updated: December 2026
+            </p>
+            <h1 className="font-display text-3xl font-extrabold text-white sm:text-4xl">
+              Privacy Policy
+            </h1>
+            <p className="text-base leading-relaxed text-slate-200">
+              OpportunityForUs respects your privacy. Here is what we collect, why we
+              collect it, and how you stay in control—written in plain language.
+            </p>
+          </header>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-8">
 
       <div className="space-y-6">
         <section className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-2.5">
@@ -136,6 +144,7 @@ export function PrivacyPage({
           </p>
         </section>
       </div>
+    </div>
     </div>
   );
 }

@@ -64,7 +64,7 @@ import {
   HomepageIntroPreloader,
   ScrollProgressTimeline,
   ScrollScaleJoinCard,
-  ScrollTextReveal,
+  shouldShowHomepageIntro,
   StaggerCard,
   useHomepageMotionCaps,
 } from './components/HomepageAnimations';
@@ -72,7 +72,7 @@ import { useAuth } from './context/AuthContext';
 import { HighlightsResponse } from './types/opportunity';
 
 function CategoryIcon({ name }: { name: CategoryItem['iconName'] }) {
-  const props = { className: 'h-5 w-5 text-primary shrink-0', 'aria-hidden': true as const };
+  const props = { className: 'h-5 w-5 text-current shrink-0', 'aria-hidden': true as const };
   switch (name) {
     case 'GraduationCap':
       return <GraduationCap {...props} />;
@@ -105,47 +105,39 @@ function CategoryIcon({ name }: { name: CategoryItem['iconName'] }) {
 
 const AUDIENCE_ACCENTS: Record<
   AudienceGroup['id'],
-  { border: string; iconBox: string; iconColor: string }
+  { iconBox: string; iconColor: string }
 > = {
   'students-and-learners': {
-    border: 'border-l-[#064e3b]',
-    iconBox: 'bg-[#064e3b]',
+    iconBox: 'bg-[#0B1F44]',
     iconColor: 'text-white',
   },
   'graduates-and-job-seekers': {
-    border: 'border-l-[#1d4ed8]',
-    iconBox: 'bg-[#dbeafe] border border-[#1d4ed8]/35',
-    iconColor: 'text-[#1e3a8a]',
+    iconBox: 'bg-[#EEF2FA] border border-[#4B6CB7]/25',
+    iconColor: 'text-[#4B6CB7]',
   },
   'entrepreneurs-and-business-owners': {
-    border: 'border-l-[#F5B21B]',
-    iconBox: 'bg-[#F5B21B]',
-    iconColor: 'text-[#111827]',
+    iconBox: 'bg-[#FCA311]',
+    iconColor: 'text-[#0B1F44]',
   },
   'artisans-and-skilled-workers': {
-    border: 'border-l-[#b45309]',
-    iconBox: 'bg-[#fef3c7] border border-[#b45309]/35',
-    iconColor: 'text-[#78350f]',
+    iconBox: 'bg-[#F1F5F9] border border-[#E2E8F0]',
+    iconColor: 'text-[#0B1F44]',
   },
   'farmers-and-agricultural-workers': {
-    border: 'border-l-[#064e3b]',
-    iconBox: 'bg-[#F3F4F6] border border-[#064e3b]/40',
-    iconColor: 'text-[#064e3b]',
+    iconBox: 'bg-[#EEF2FA] border border-[#4B6CB7]/25',
+    iconColor: 'text-[#0B1F44]',
   },
   'creative-and-entertainment-professionals': {
-    border: 'border-l-[#7e22ce]',
-    iconBox: 'bg-[#f3e8ff] border border-[#7e22ce]/35',
-    iconColor: 'text-[#581c87]',
+    iconBox: 'bg-[#0B1F44]',
+    iconColor: 'text-[#FCA311]',
   },
   'community-members-and-individuals': {
-    border: 'border-l-[#0f766e]',
-    iconBox: 'bg-[#ccfbf1] border border-[#0f766e]/35',
-    iconColor: 'text-[#115e59]',
+    iconBox: 'bg-[#4B6CB7]',
+    iconColor: 'text-white',
   },
   'organisations-and-providers': {
-    border: 'border-l-[#111827]',
-    iconBox: 'bg-[#e5e7eb] border border-[#111827]/25',
-    iconColor: 'text-[#111827]',
+    iconBox: 'bg-[#F1F5F9] border border-[#E2E8F0]',
+    iconColor: 'text-[#4B6CB7]',
   },
 };
 
@@ -211,6 +203,31 @@ export default function App() {
   const [highlights, setHighlights] = useState<HighlightsResponse | null>(null);
   const [highlightsLoading, setHighlightsLoading] = useState(true);
   const [highlightsError, setHighlightsError] = useState(false);
+
+  const [heroEntered, setHeroEntered] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    const isHomeInitial = (window.location.pathname || '/') === '/';
+    if (!isHomeInitial) return true;
+    return !shouldShowHomepageIntro(motionCaps);
+  });
+
+  const handleIntroOpening = useCallback(() => {
+    setHeroEntered(true);
+  }, []);
+
+  // Safety fallback so hero elements are never trapped invisible
+  useEffect(() => {
+    if (heroEntered) return;
+    const timer = window.setTimeout(() => setHeroEntered(true), 3200);
+    return () => window.clearTimeout(timer);
+  }, [heroEntered]);
+
+  // Ensure hero shows immediately when navigating back to homepage or when reduced motion is enabled
+  useEffect(() => {
+    if (motionCaps.disableMotion && !heroEntered) {
+      setHeroEntered(true);
+    }
+  }, [motionCaps.disableMotion, heroEntered]);
 
   useEffect(() => {
     historyDepthRef.current = historyDepth;
@@ -550,59 +567,69 @@ export default function App() {
             onNavigate={navigate}
           />
         ) : isCategoriesIndex ? (
-          <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-8">
-            <BackButton hasPreviousPage={hasPreviousPage} onBack={handleBack} />
+          <div className="bg-canvas min-h-[70vh]">
+            <section className="surface-primary ofu-navy-band text-white">
+              <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-5">
+                <div className="[&_button]:text-slate-200 [&_button]:hover:text-white [&_button]:hover:bg-white/10 [&_button]:border-white/25 [&_button]:bg-white/5">
+                  <BackButton hasPreviousPage={hasPreviousPage} onBack={handleBack} />
+                </div>
+                <div className="max-w-2xl space-y-2.5">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+                    Explore by Field
+                  </p>
+                  <h1 className="font-display text-3xl font-extrabold text-white sm:text-4xl">
+                    All Opportunity Categories ({displayCategories.length})
+                  </h1>
+                  <p className="text-sm leading-relaxed text-slate-200 sm:text-base">
+                    Browse every area on OpportunityForUs—from skilled trades,
+                    agriculture, and creative industries to hackathons,
+                    competitions, education, work, funding, and community impact.
+                  </p>
+                </div>
+              </div>
+            </section>
 
-            <div className="max-w-2xl space-y-2 border-b border-hairline pb-6">
-              <h1 className="text-3xl font-semibold text-primary sm:text-4xl">
-                All Opportunity Categories ({displayCategories.length})
-              </h1>
-              <p className="text-sm leading-relaxed text-ink-muted sm:text-base">
-                Browse every area on OpportunityForUs—from skilled trades,
-                agriculture, and creative industries to hackathons, competitions,
-                education, work, funding, and community impact.
-              </p>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {displayCategories.map((category, idx) => (
-                <button
-                  key={category.id}
-                  type="button"
-                  onClick={() =>
-                    navigate(
-                      `/explore?category=${encodeURIComponent(category.id)}`
-                    )
-                  }
-                  className={`ofu-card-interactive ofu-card-enter ${
-                    idx % 4 === 1
-                      ? 'ofu-stagger-1'
-                      : idx % 4 === 2
-                        ? 'ofu-stagger-2'
-                        : idx % 4 === 3
-                          ? 'ofu-stagger-3'
-                          : ''
-                  } flex flex-col items-start justify-between rounded-[var(--radius-card)] border border-hairline bg-card p-5 text-left space-y-3 cursor-pointer group hover:border-primary/40`}
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-3">
-                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-canvas">
-                        <CategoryIcon name={category.iconName} />
-                      </span>
-                      <h2 className="font-sans text-base font-semibold text-primary group-hover:underline underline-offset-4">
-                        {category.name}
-                      </h2>
+            <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {displayCategories.map((category, idx) => (
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() =>
+                      navigate(
+                        `/explore?category=${encodeURIComponent(category.id)}`
+                      )
+                    }
+                    className={`ofu-card-interactive ofu-card-enter ${
+                      idx % 4 === 1
+                        ? 'ofu-stagger-1'
+                        : idx % 4 === 2
+                          ? 'ofu-stagger-2'
+                          : idx % 4 === 3
+                            ? 'ofu-stagger-3'
+                            : ''
+                    } flex flex-col items-start justify-between rounded-[var(--radius-card)] border border-hairline bg-white p-5 sm:p-6 text-left space-y-3 cursor-pointer group hover:border-[#4B6CB7] shadow-[0_1px_2px_rgba(11,31,68,0.03)]`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-3.5">
+                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] bg-[#EEF2FA] text-[#4B6CB7] transition-colors group-hover:bg-[#0B1F44] group-hover:text-white">
+                          <CategoryIcon name={category.iconName} />
+                        </span>
+                        <h2 className="font-display text-base font-bold text-[#0B1F44] group-hover:text-[#4B6CB7] transition-colors">
+                          {category.name}
+                        </h2>
+                      </div>
+                      <p className="text-sm leading-relaxed text-ink-muted">
+                        {category.description}
+                      </p>
                     </div>
-                    <p className="text-sm leading-relaxed text-ink-muted">
-                      {category.description}
-                    </p>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
-                    <span>Explore {category.name}</span>
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-                  </span>
-                </button>
-              ))}
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4B6CB7] group-hover:text-[#0B1F44]">
+                      <span>Explore {category.name}</span>
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         ) : isAbout ? (
@@ -669,53 +696,69 @@ export default function App() {
           <div
             data-ofu-lite={motionCaps.disableMotion ? 'true' : undefined}
             data-ofu-noblur={motionCaps.disableBlur ? 'true' : undefined}
-            className="pt-16 sm:pt-20"
           >
-            {/* 1. Intro preloader (homepage only, ~1s, skippable, once per visit) */}
-            <HomepageIntroPreloader caps={motionCaps} />
+            {/* 1. 3D Brand Entrance Preloader (Midnight Navy + Gold) */}
+            <HomepageIntroPreloader
+              caps={motionCaps}
+              onOpening={handleIntroOpening}
+            />
 
-            {/* Hero Section with floating CSS/icon opportunity cards */}
+            {/* 2. Monumental Midnight Navy Hero */}
             <section
               aria-labelledby="hero-heading"
-              className="border-b border-hairline bg-canvas"
+              className="surface-primary ofu-navy-grid text-white pt-24 pb-14 sm:pt-28 sm:pb-20 lg:pt-32 lg:pb-24 overflow-x-clip"
             >
-              <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-                <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
-                  <div className="ofu-fade-in lg:col-span-7 space-y-6">
-                    <p className="text-sm font-semibold text-primary">
-                      Built in Nigeria. Open to everyone. Designed for global impact.
-                    </p>
-
-                    <h1
-                      id="hero-heading"
-                      className="text-3xl font-semibold leading-tight tracking-tight text-primary sm:text-5xl"
+              <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+                <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
+                  <div className="lg:col-span-7 space-y-6">
+                    <p
+                      className={`text-sm font-medium text-slate-200 flex items-center gap-2.5 ${
+                        heroEntered ? 'ofu-hero-eyebrow-enter' : 'ofu-hero-pending'
+                      }`}
                     >
-                      Opportunities Without Limits.
-                    </h1>
-
-                    <p className="text-base leading-relaxed text-ink sm:text-lg">
-                      OpportunityForUs (OFU) brings genuine opportunities across
-                      education, work, funding, skilled trades, agriculture, creative
-                      industries, business, and community impact into one clear,
-                      accessible place—open to everyone, regardless of educational
-                      background, qualifications, profession, skill level, social
-                      status, financial status, or location.
+                      <span aria-hidden="true" className="inline-block h-0.5 w-6 rounded-full bg-[#FCA311]" />
+                      <span>Built in Nigeria. Open to everyone. Designed for global impact.</span>
                     </p>
 
-                    {/* Prominent Search Field */}
+                    <div className="overflow-hidden py-1 -my-1">
+                      <h1
+                        id="hero-heading"
+                        className={`font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.5rem] ${
+                          heroEntered ? 'ofu-hero-mask-line' : 'ofu-hero-pending'
+                        }`}
+                      >
+                        Discover Opportunities.{' '}
+                        <span className="text-[#FCA311]">Unlock Your Potential.</span>
+                      </h1>
+                    </div>
+
+                    <p
+                      className={`max-w-2xl text-base leading-relaxed text-slate-200 sm:text-lg ${
+                        heroEntered ? 'ofu-hero-body-enter' : 'ofu-hero-pending'
+                      }`}
+                    >
+                      Find scholarships, jobs, grants, training, competitions,
+                      business funding, and more—all in one place. Open to
+                      students, graduates, entrepreneurs, artisans, creatives,
+                      professionals, and everyone ready to grow.
+                    </p>
+
+                    {/* Prominent Opportunity Search */}
                     <form
                       onSubmit={handleHeroSearch}
                       role="search"
                       aria-label="Search opportunities"
-                      className="pt-1"
+                      className={`pt-1 ${
+                        heroEntered ? 'ofu-hero-search-enter' : 'ofu-hero-pending'
+                      }`}
                     >
                       <label htmlFor="hero-search-input" className="sr-only">
                         Search opportunities by keyword, skill, trade, category, or country
                       </label>
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+                      <div className="flex flex-col gap-2.5 rounded-xl bg-white p-2 shadow-[0_20px_44px_-18px_rgba(0,0,0,0.45)] sm:flex-row sm:items-center">
                         <div className="relative flex-1">
                           <Search
-                            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+                            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
                             aria-hidden="true"
                           />
                           <input
@@ -723,28 +766,32 @@ export default function App() {
                             type="search"
                             value={searchInput}
                             onChange={(e) => setSearchInput(e.target.value)}
-                            placeholder="Search by skill, trade, funding, hackathon, farming, or country..."
-                            className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white pl-10 pr-4 text-sm text-ink placeholder:text-ink-muted"
+                            placeholder="Search scholarships, jobs, grants, skills, or countries..."
+                            className="min-h-11 w-full rounded-lg border border-transparent bg-transparent pl-10 pr-4 text-sm font-medium text-[#0B1F44] placeholder:text-slate-500 focus:border-slate-200 focus:bg-slate-50 focus:outline-none"
                           />
                         </div>
                         <button
                           type="submit"
-                          className="ofu-home-btn-tap inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover whitespace-nowrap shrink-0 cursor-pointer"
+                          className="ofu-home-btn-tap inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#0B1F44] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#071633] whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <span>Search</span>
                         </button>
                       </div>
                     </form>
 
-                    {/* Three Required Hero Action Buttons */}
-                    <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
+                    {/* Primary & Secondary Actions */}
+                    <div
+                      className={`flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center ${
+                        heroEntered ? 'ofu-hero-actions-enter' : 'ofu-hero-pending'
+                      }`}
+                    >
                       <a
                         href="/explore"
                         onClick={(e) => {
                           e.preventDefault();
                           navigate('/explore');
                         }}
-                        className="ofu-home-btn-tap group inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover whitespace-nowrap"
+                        className="ofu-home-btn-tap group inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[#FCA311] px-6 py-3 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] whitespace-nowrap shadow-sm"
                       >
                         <span>Explore Opportunities</span>
                         <ArrowRight className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
@@ -756,178 +803,71 @@ export default function App() {
                           e.preventDefault();
                           navigate(isVerified ? '/dashboard' : '/signup');
                         }}
-                        className="ofu-home-btn-tap inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-primary px-5 py-2.5 text-sm font-semibold text-surface-white hover:bg-primary-hover whitespace-nowrap"
+                        className="ofu-home-btn-tap inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] border border-white/30 bg-white/10 px-6 py-3 text-sm font-semibold text-white hover:bg-white/20 whitespace-nowrap"
                       >
-                        {isVerified ? 'Go to Dashboard' : 'Get Started'}
+                        {isVerified ? 'Go to Dashboard' : 'Join OpportunityForUs'}
                       </a>
 
                       <button
                         type="button"
                         onClick={() => navigate('/for-organisations')}
-                        className="ofu-home-btn-tap inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-primary/35 bg-card px-5 py-2.5 text-sm font-semibold text-primary hover:bg-surface-white whitespace-nowrap cursor-pointer"
+                        className="inline-flex min-h-11 items-center justify-center px-3 py-2 text-sm font-medium text-slate-200 underline underline-offset-4 decoration-[#FCA311]/70 hover:text-white whitespace-nowrap cursor-pointer"
                       >
                         Post an Opportunity
                       </button>
                     </div>
                   </div>
 
-                  {/* Floating Opportunity Cards (CSS + Icons only) */}
-                  <div className="lg:col-span-5 lg:pb-5">
-                    <HeroFloatingCards onNavigate={navigate} />
+                  {/* Right column pathway cards */}
+                  <div className="lg:col-span-5 lg:pb-4">
+                    <HeroFloatingCards
+                      onNavigate={navigate}
+                      entered={heroEntered}
+                    />
                   </div>
                 </div>
               </div>
             </section>
 
-            {/* 1b. Live Animated Directory Counters */}
+            {/* 3. Live Directory Counters (White) */}
             <LiveCountersStrip
               stats={highlights?.stats}
               loading={highlightsLoading}
               limitMotion={motionCaps.disableMotion}
             />
 
-            {/* 3. Scroll-linked inclusion statement reveal */}
-            <ScrollTextReveal caps={motionCaps} />
-
-            {/* 2. Featured & Latest Opportunities (Real Published Records) */}
-            <section
-              id="opportunities"
-              aria-labelledby="opportunities-heading"
-              className="border-b border-hairline bg-canvas"
-            >
-              <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 space-y-10">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                  <div className="space-y-2">
-                    <h2
-                      id="opportunities-heading"
-                      className="text-2xl font-semibold text-primary sm:text-3xl"
-                    >
-                      Featured and Latest Opportunities
-                    </h2>
-                    <p className="max-w-2xl text-sm leading-relaxed text-ink-muted sm:text-base">
-                      Real published records from our directory—marked SAMPLE
-                      while fictional development data is active.
-                    </p>
-                  </div>
-
-                  <a
-                    href="/explore"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate('/explore');
-                    }}
-                    className="ofu-home-btn-tap group inline-flex min-h-11 items-center gap-2 self-start rounded-[var(--radius-control)] border border-primary/30 bg-card px-4 py-2 text-sm font-semibold text-primary hover:bg-surface-white whitespace-nowrap"
-                  >
-                    <span>Browse all listings</span>
-                    <ArrowRight className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-                  </a>
-                </div>
-
-                {highlightsLoading ? (
-                  <div
-                    role="status"
-                    aria-label="Loading featured and latest opportunities"
-                    className="grid gap-6 md:grid-cols-3"
-                  >
-                    <span className="sr-only">Loading featured and latest opportunities...</span>
-                    <OpportunityCardSkeleton />
-                    <OpportunityCardSkeleton />
-                    <OpportunityCardSkeleton />
-                  </div>
-                ) : highlightsError ? (
-                  <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 text-sm text-ink-muted">
-                    Published opportunities are temporarily unavailable. Please try
-                    visiting{' '}
-                    <a
-                      href="/explore"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigate('/explore');
-                      }}
-                      className="font-semibold text-primary underline underline-offset-4"
-                    >
-                      Explore Opportunities
-                    </a>
-                    .
-                  </div>
-                ) : !highlights ||
-                  (highlights.featured.length === 0 &&
-                    highlights.latest.length === 0) ? (
-                  <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 text-sm text-ink">
-                    Opportunities will appear here soon.
-                  </div>
-                ) : (
-                  <div className="space-y-10">
-                    {/* Featured */}
-                    <div className="space-y-4">
-                      <h3 className="font-sans text-lg font-semibold text-primary">
-                        Featured Opportunities
-                      </h3>
-                      <div className="grid gap-6 md:grid-cols-3">
-                        {highlights.featured.map((item, idx) => (
-                          <StaggerCard
-                            key={item.id}
-                            index={idx}
-                            caps={motionCaps}
-                            className="h-full"
-                          >
-                            <OpportunityCard
-                              opportunity={item}
-                              onNavigate={navigate}
-                              className="h-full"
-                            />
-                          </StaggerCard>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Latest */}
-                    <div className="space-y-4">
-                      <h3 className="font-sans text-lg font-semibold text-primary">
-                        Latest Opportunities
-                      </h3>
-                      <div className="grid gap-6 md:grid-cols-3">
-                        {highlights.latest.map((item, idx) => (
-                          <StaggerCard
-                            key={item.id}
-                            index={idx}
-                            caps={motionCaps}
-                            className="h-full"
-                          >
-                            <OpportunityCard
-                              opportunity={item}
-                              onNavigate={navigate}
-                              className="h-full"
-                            />
-                          </StaggerCard>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            {/* 3. All 13 Categories */}
+            {/* 4. Popular Opportunity Categories (Ivory) */}
             <section
               id="categories"
               aria-labelledby="categories-heading"
               className="border-b border-hairline bg-canvas"
             >
-              <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 space-y-8">
-                <div className="max-w-2xl space-y-2">
-                  <h2
-                    id="categories-heading"
-                    className="text-2xl font-semibold text-primary sm:text-3xl"
+              <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 space-y-10">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="max-w-2xl space-y-2">
+                    <h2
+                      id="categories-heading"
+                      className="text-3xl font-extrabold text-primary sm:text-4xl"
+                    >
+                      Popular opportunity categories
+                    </h2>
+                    <p className="text-base leading-relaxed text-ink-muted">
+                      Browse {displayCategories.length} active areas spanning
+                      scholarships, funding, careers, skilled trades, agriculture,
+                      creative industries, competitions, and community impact.
+                    </p>
+                  </div>
+                  <a
+                    href="/categories"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/categories');
+                    }}
+                    className="group inline-flex min-h-10 items-center gap-1.5 self-start text-sm font-semibold text-[#4B6CB7] hover:text-[#0B1F44] whitespace-nowrap"
                   >
-                    Explore by Category
-                  </h2>
-                  <p className="text-sm leading-relaxed text-ink-muted sm:text-base">
-                    Browse {displayCategories.length} active categories built to
-                    welcome people in skilled trades, farming, hackathons,
-                    competitions, business, creative industries, education, work,
-                    and community life.
-                  </p>
+                    <span>View all categories</span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  </a>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -945,14 +885,14 @@ export default function App() {
                             `/explore?category=${encodeURIComponent(category.id)}`
                           )
                         }
-                        className="ofu-home-card-tap flex h-full w-full flex-col items-start justify-between rounded-[var(--radius-card)] border border-hairline bg-card p-5 text-left space-y-3 cursor-pointer group hover:border-primary/45"
+                        className="ofu-home-card-tap flex h-full w-full flex-col items-start justify-between rounded-[var(--radius-card)] border border-hairline bg-white p-5 sm:p-6 text-left space-y-3 cursor-pointer group shadow-[0_1px_2px_rgba(11,31,68,0.03)]"
                       >
                         <div className="space-y-3">
-                          <div className="flex items-center gap-3">
-                            <span className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-canvas transition-transform duration-150 group-hover:scale-105 group-active:scale-95">
+                          <div className="flex items-center gap-3.5">
+                            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[#EEF2FA] text-[#4B6CB7] transition-colors group-hover:bg-[#0B1F44] group-hover:text-white">
                               <CategoryIcon name={category.iconName} />
                             </span>
-                            <h3 className="font-sans text-base font-semibold text-primary group-hover:underline underline-offset-4">
+                            <h3 className="font-display text-base font-bold text-[#0B1F44] group-hover:text-[#4B6CB7] transition-colors">
                               {category.name}
                             </h3>
                           </div>
@@ -967,35 +907,157 @@ export default function App() {
               </div>
             </section>
 
-            {/* 4. Opportunities for Everyone (8 Audience Groups) */}
+            {/* 5. Featured & Recently Added Opportunities (White) */}
+            <section
+              id="opportunities"
+              aria-labelledby="opportunities-heading"
+              className="border-b border-hairline bg-white"
+            >
+              <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 space-y-12">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="space-y-2 max-w-2xl">
+                    <h2
+                      id="opportunities-heading"
+                      className="text-3xl font-extrabold text-primary sm:text-4xl"
+                    >
+                      Featured &amp; recently added
+                    </h2>
+                    <p className="text-base leading-relaxed text-ink-muted">
+                      Real published listings from the OpportunityForUs directory,
+                      with clear dates, eligibility, and direct official links.
+                    </p>
+                  </div>
+
+                  <a
+                    href="/explore"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/explore');
+                    }}
+                    className="ofu-home-btn-tap group inline-flex h-11 items-center gap-2 self-start rounded-[var(--radius-control)] border border-hairline bg-canvas px-5 text-sm font-semibold text-primary hover:border-[#4B6CB7] hover:bg-white whitespace-nowrap"
+                  >
+                    <span>Explore all listings</span>
+                    <ArrowRight className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 text-[#4B6CB7]" aria-hidden="true" />
+                  </a>
+                </div>
+
+                {highlightsLoading ? (
+                  <div
+                    role="status"
+                    aria-label="Loading featured and latest opportunities"
+                    className="grid gap-6 md:grid-cols-3"
+                  >
+                    <span className="sr-only">Loading featured and latest opportunities...</span>
+                    <OpportunityCardSkeleton />
+                    <OpportunityCardSkeleton />
+                    <OpportunityCardSkeleton />
+                  </div>
+                ) : highlightsError ? (
+                  <div className="rounded-[var(--radius-card)] border border-hairline bg-canvas p-6 text-sm text-ink-muted">
+                    Published opportunities are temporarily unavailable. Please try
+                    visiting{' '}
+                    <a
+                      href="/explore"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigate('/explore');
+                      }}
+                      className="font-semibold text-[#4B6CB7] underline underline-offset-4"
+                    >
+                      Explore Opportunities
+                    </a>
+                    .
+                  </div>
+                ) : !highlights ||
+                  (highlights.featured.length === 0 &&
+                    highlights.latest.length === 0) ? (
+                  <div className="rounded-[var(--radius-card)] border border-hairline bg-canvas p-6 text-sm text-ink">
+                    Published opportunities will appear here soon.
+                  </div>
+                ) : (
+                  <div className="space-y-12">
+                    {highlights.featured.length > 0 && (
+                      <div className="space-y-5">
+                        <h3 className="font-display text-xl font-bold text-[#0B1F44]">
+                          Featured opportunities
+                        </h3>
+                        <div className="grid gap-6 md:grid-cols-3">
+                          {highlights.featured.map((item, idx) => (
+                            <StaggerCard
+                              key={item.id}
+                              index={idx}
+                              caps={motionCaps}
+                              className="h-full"
+                            >
+                              <OpportunityCard
+                                opportunity={item}
+                                onNavigate={navigate}
+                                className="h-full"
+                              />
+                            </StaggerCard>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {highlights.latest.length > 0 && (
+                      <div className="space-y-5">
+                        <h3 className="font-display text-xl font-bold text-[#0B1F44]">
+                          Recently added
+                        </h3>
+                        <div className="grid gap-6 md:grid-cols-3">
+                          {highlights.latest.map((item, idx) => (
+                            <StaggerCard
+                              key={item.id}
+                              index={idx}
+                              caps={motionCaps}
+                              className="h-full"
+                            >
+                              <OpportunityCard
+                                opportunity={item}
+                                onNavigate={navigate}
+                                className="h-full"
+                              />
+                            </StaggerCard>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* 6. How OpportunityForUs Works (Midnight Navy Dark Band) */}
+            <ScrollProgressTimeline caps={motionCaps} />
+
+            {/* 7. Who OpportunityForUs Serves (Ivory) */}
             <section
               id="audiences"
               aria-labelledby="audiences-heading"
               className="border-b border-hairline bg-canvas"
             >
-              <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 space-y-8">
+              <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 space-y-10">
                 <div className="max-w-3xl space-y-3">
                   <h2
                     id="audiences-heading"
-                    className="text-2xl font-semibold text-primary sm:text-3xl"
+                    className="text-3xl font-extrabold text-primary sm:text-4xl"
                   >
-                    Opportunities for everyone
+                    Built for everyone seeking progress
                   </h2>
-                  <p className="text-base leading-relaxed text-ink">
-                    <strong>Open to everyone:</strong> OpportunityForUs is built
-                    for people of every background. Your educational history,
-                    formal qualifications, profession, skill level, social
-                    status, financial status, or location never decide whether
-                    this platform is meant for you.
+                  <p className="text-base leading-relaxed text-ink-muted">
+                    OpportunityForUs welcomes people from every background.
+                    Education history, qualifications, profession, skill level,
+                    financial status, or location never determine whether this
+                    platform is meant for you.
                   </p>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   {AUDIENCE_GROUPS.map((group, idx) => {
                     const accent = AUDIENCE_ACCENTS[group.id] ?? {
-                      border: 'border-l-primary',
-                      iconBox: 'bg-canvas border border-hairline',
-                      iconColor: 'text-primary',
+                      iconBox: 'bg-[#EEF2FA]',
+                      iconColor: 'text-[#4B6CB7]',
                     };
                     return (
                       <StaggerCard
@@ -1004,28 +1066,24 @@ export default function App() {
                         caps={motionCaps}
                         className="h-full"
                       >
-                        <article
-                          className={`${accent.border} ofu-home-card-tap flex h-full flex-col justify-between rounded-[var(--radius-card)] border border-hairline border-l-4 bg-card p-5 space-y-3`}
-                        >
-                          <div className="space-y-2.5">
-                            <div className="flex items-center gap-2.5">
-                              <span
-                                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] ${accent.iconBox}`}
-                              >
-                                <AudienceIcon
-                                  name={group.iconName}
-                                  className={accent.iconColor}
-                                />
-                              </span>
-                              <h3 className="font-sans text-base font-semibold text-primary leading-snug">
-                                {group.title}
-                              </h3>
-                            </div>
-                            <p className="text-sm leading-relaxed text-ink">
+                        <article className="ofu-home-card-tap flex h-full flex-col justify-between rounded-[var(--radius-card)] border border-hairline bg-white p-5 space-y-4 shadow-[0_1px_2px_rgba(11,31,68,0.03)]">
+                          <div className="space-y-3">
+                            <span
+                              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] ${accent.iconBox}`}
+                            >
+                              <AudienceIcon
+                                name={group.iconName}
+                                className={accent.iconColor}
+                              />
+                            </span>
+                            <h3 className="font-display text-base font-bold text-[#0B1F44] leading-snug">
+                              {group.title}
+                            </h3>
+                            <p className="text-sm leading-relaxed text-ink-muted">
                               {group.summary}
                             </p>
                           </div>
-                          <p className="border-t border-hairline pt-3 text-xs leading-relaxed text-ink-muted">
+                          <p className="border-t border-hairline pt-3 text-xs font-medium leading-relaxed text-[#4B6CB7]">
                             {group.examples}
                           </p>
                         </article>
@@ -1036,97 +1094,88 @@ export default function App() {
               </div>
             </section>
 
-            {/* 5. Scroll progress timeline ("How it works" — 5 steps) */}
-            <ScrollProgressTimeline caps={motionCaps} />
-
-            {/* 6. Trust, About & Verification */}
+            {/* 8. Trust, Credibility & Verification (White) */}
             <section
               id="trust"
               aria-labelledby="trust-heading"
-              className="border-b border-hairline bg-canvas"
+              className="border-b border-hairline bg-white"
             >
               <div
                 id="about-ofu"
-                className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8"
+                className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8"
               >
-                <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-                  <div className="lg:col-span-6 space-y-4">
+                <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
+                  <div className="lg:col-span-5 space-y-4">
                     <h2
                       id="trust-heading"
-                      className="text-2xl font-semibold text-primary sm:text-3xl"
+                      className="text-3xl font-extrabold text-primary sm:text-4xl"
                     >
-                      Trust, transparency, and responsible verification
+                      Why users trust OpportunityForUs
                     </h2>
-                    <p className="text-base leading-relaxed text-ink">
-                      OpportunityForUs is built to reduce misinformation and
-                      make real opportunities easier to evaluate. Every
-                      published listing shows its original source, eligibility
-                      criteria, deadline, and direct application steps.
+                    <p className="text-base leading-relaxed text-ink-muted">
+                      Every published listing shows its official source, real
+                      opening and closing dates, plain-language eligibility, and
+                      direct application link.
                     </p>
                     <p className="text-sm leading-relaxed text-ink-muted">
-                      <strong>
-                        Verification means a real review and is not a guarantee.
+                      <strong className="text-primary">
+                        Verification means a human review, not a blind guarantee.
                       </strong>{' '}
-                      A verified label is applied only after an administrator
-                      reviews supporting evidence and records that review.
-                      Payment, AI tools, or self-submission can never
-                      automatically mark a listing as verified, and no platform
-                      can promise every external listing is risk-free.
+                      A verified badge is applied only after an administrator
+                      checks supporting evidence. Payment or automated scripts
+                      can never mark a listing verified.
                     </p>
                   </div>
 
-                  <div className="lg:col-span-6 grid gap-4 sm:grid-cols-2">
-                    <div className="ofu-card-interactive rounded-[var(--radius-card)] border border-hairline bg-card p-5 space-y-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-verified/35 bg-verified-surface text-verified"
-                          aria-hidden="true"
-                        >
-                          <ShieldCheck className="h-4 w-4" />
-                        </span>
-                        <h3 className="font-sans text-base font-semibold text-primary">
-                          Evidence-based review
-                        </h3>
-                      </div>
-                      <p className="text-sm leading-relaxed text-ink-muted">
-                        Verified status is strictly separate from being
-                        published and requires human admin review against the
-                        real source.
-                      </p>
-                    </div>
-
-                    <div className="ofu-card-interactive rounded-[var(--radius-card)] border border-hairline bg-card p-5 space-y-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-hairline bg-canvas text-primary"
-                          aria-hidden="true"
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                        </span>
-                        <h3 className="font-sans text-base font-semibold text-primary">
-                          No required credentials
-                        </h3>
-                      </div>
-                      <p className="text-sm leading-relaxed text-ink-muted">
-                        You will never be asked for a university degree, school
-                        name, or formal CV just to browse or create an account.
-                      </p>
-                    </div>
-
-                    <div className="ofu-card-interactive sm:col-span-2 rounded-[var(--radius-card)] border border-hairline bg-card p-5 flex items-start gap-3">
-                      <AlertCircle
-                        className="mt-0.5 h-5 w-5 shrink-0 text-primary"
+                  <div className="lg:col-span-7 grid gap-4 sm:grid-cols-2">
+                    <div className="ofu-card-interactive rounded-[var(--radius-card)] border border-hairline bg-canvas p-6 space-y-3">
+                      <span
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] bg-[#EEF2FA] text-[#4B6CB7]"
                         aria-hidden="true"
-                      />
+                      >
+                        <ShieldCheck className="h-5 w-5" />
+                      </span>
+                      <h3 className="font-display text-lg font-bold text-[#0B1F44]">
+                        Evidence-based verification
+                      </h3>
+                      <p className="text-sm leading-relaxed text-ink-muted">
+                        Publishing and verification are strictly separated. Only
+                        reviewed listings with confirmed sources receive a badge.
+                      </p>
+                    </div>
+
+                    <div className="ofu-card-interactive rounded-[var(--radius-card)] border border-hairline bg-canvas p-6 space-y-3">
+                      <span
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] bg-[#0B1F44] text-[#FCA311]"
+                        aria-hidden="true"
+                      >
+                        <CheckCircle2 className="h-5 w-5" />
+                      </span>
+                      <h3 className="font-display text-lg font-bold text-[#0B1F44]">
+                        Open without barriers
+                      </h3>
+                      <p className="text-sm leading-relaxed text-ink-muted">
+                        No degree, school name, or formal CV is ever required to
+                        browse opportunities, create an account, or track deadlines.
+                      </p>
+                    </div>
+
+                    <div className="ofu-card-interactive sm:col-span-2 rounded-[var(--radius-card)] border border-hairline bg-canvas p-6 flex items-start gap-4">
+                      <span
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[#FCA311]/20 text-[#0B1F44]"
+                        aria-hidden="true"
+                      >
+                        <AlertCircle className="h-5 w-5" />
+                      </span>
                       <div className="space-y-1">
-                        <h3 className="font-sans text-base font-semibold text-primary">
+                        <h3 className="font-display text-lg font-bold text-[#0B1F44]">
                           Community reporting &amp; honest dates
                         </h3>
                         <p className="text-sm leading-relaxed text-ink-muted">
                           Anyone can report inaccurate, expired, or suspicious
-                          listings directly on any listing page, and status
-                          labels are calculated from real dates rather than
-                          guesses.
+                          listings straight from any listing page. Labels like
+                          Opens soon, Open now, Closing soon, and Expired come
+                          from real timestamps—never guesses.
                         </p>
                       </div>
                     </div>
@@ -1135,10 +1184,10 @@ export default function App() {
               </div>
             </section>
 
-            {/* FAQ Section (homepage only, staggered entrance) */}
+            {/* 9. FAQ Accordion (Ivory) */}
             <HomepageFaqSection caps={motionCaps} />
 
-            {/* 6. Scroll scale effect ("Join OpportunityForUs" deep green card) */}
+            {/* 10. Strong Midnight Navy CTA Banner */}
             <ScrollScaleJoinCard
               caps={motionCaps}
               isVerified={isVerified}

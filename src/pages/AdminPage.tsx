@@ -291,41 +291,96 @@ export function AdminPage({
           </div>
         </div>
       ) : (
-        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-6">
-          <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
-
-          {/* Header */}
-          <header className="flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-5">
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-3xl font-semibold text-primary sm:text-4xl">
-                  Admin workspace
-                </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-primary/25 bg-card px-2.5 py-1 text-xs font-semibold text-primary">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{isAdmin ? 'Administrator' : 'Moderator'}</span>
-                </span>
+        <div className="bg-canvas min-h-[75vh]">
+          {/* Executive Midnight Navy Admin Header */}
+          <section className="surface-primary ofu-navy-band text-white">
+            <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-6">
+              <div className="[&_button]:text-slate-200 [&_button]:hover:text-white [&_button]:hover:bg-white/10 [&_button]:border-white/25 [&_button]:bg-white/5">
+                <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
               </div>
-              <p className="text-sm text-ink-muted">
-                Every action is checked on the server and recorded in the moderation log.
-              </p>
+
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 className="font-display text-3xl font-extrabold text-white sm:text-4xl">
+                      Admin workspace
+                    </h1>
+                    <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-[#FCA311]/50 bg-[#FCA311]/15 px-2.5 py-1 text-xs font-bold text-[#FCA311]">
+                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{isAdmin ? 'Administrator' : 'Moderator'}</span>
+                    </span>
+                  </div>
+                  <p className="text-sm text-slate-200">
+                    Every action is checked on the server and recorded in the
+                    moderation log.
+                  </p>
+                </div>
+
+                {tab === 'listings' && !creatingNew && !editingItem && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingItem(null);
+                      setCreatingNew(true);
+                    }}
+                    className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-[#FCA311] px-5 py-2 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>Add opportunity</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Overview summary metrics */}
+              {overviewLoading ? (
+                <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <div
+                      key={n}
+                      className="h-20 rounded-[var(--radius-card)] bg-white/10 animate-pulse"
+                    />
+                  ))}
+                </div>
+              ) : (
+                overview && (
+                  <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
+                    <div className="rounded-[var(--radius-card)] border border-white/15 bg-white/8 p-4">
+                      <p className="text-xs font-medium text-slate-300">Published</p>
+                      <p className="mt-1 font-display text-2xl font-extrabold text-white tabular-nums">
+                        {overview.counts.publishedListings}
+                      </p>
+                    </div>
+                    <div className="rounded-[var(--radius-card)] border border-white/15 bg-white/8 p-4">
+                      <p className="text-xs font-medium text-slate-300">Pending review</p>
+                      <p className="mt-1 font-display text-2xl font-extrabold text-[#FCA311] tabular-nums">
+                        {overview.counts.pendingReviewListings}
+                      </p>
+                    </div>
+                    <div className="rounded-[var(--radius-card)] border border-white/15 bg-white/8 p-4">
+                      <p className="text-xs font-medium text-slate-300">Verified</p>
+                      <p className="mt-1 font-display text-2xl font-extrabold text-white tabular-nums">
+                        {overview.counts.verifiedListings}
+                      </p>
+                    </div>
+                    <div className="rounded-[var(--radius-card)] border border-white/15 bg-white/8 p-4">
+                      <p className="text-xs font-medium text-slate-300">Open reports</p>
+                      <p className="mt-1 font-display text-2xl font-extrabold text-white tabular-nums">
+                        {overview.counts.openReports}
+                      </p>
+                    </div>
+                    <div className="col-span-2 lg:col-span-1 rounded-[var(--radius-card)] border border-white/15 bg-white/8 p-4">
+                      <p className="text-xs font-medium text-slate-300">Active categories</p>
+                      <p className="mt-1 font-display text-2xl font-extrabold text-white tabular-nums">
+                        {overview.counts.activeCategories}
+                      </p>
+                    </div>
+                  </div>
+                )
+              )}
             </div>
+          </section>
 
-            {tab === 'listings' && !creatingNew && !editingItem && (
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingItem(null);
-                  setCreatingNew(true);
-                }}
-                className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>Add opportunity</span>
-              </button>
-            )}
-          </header>
-
+          <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-6">
           {notice && (
             <div
               role="status"
@@ -343,50 +398,6 @@ export function AdminPage({
             >
               {pageError}
             </div>
-          )}
-
-          {/* Overview summary metrics */}
-          {overviewLoading ? (
-            <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <div key={n} className="ofu-skeleton h-20 rounded-[var(--radius-card)]" />
-              ))}
-            </div>
-          ) : (
-            overview && (
-              <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
-                <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-4">
-                  <p className="text-xs text-ink-muted">Published</p>
-                  <p className="mt-1 text-2xl font-semibold text-primary tabular-nums">
-                    {overview.counts.publishedListings}
-                  </p>
-                </div>
-                <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-4">
-                  <p className="text-xs text-ink-muted">Pending review</p>
-                  <p className="mt-1 text-2xl font-semibold text-primary tabular-nums">
-                    {overview.counts.pendingReviewListings}
-                  </p>
-                </div>
-                <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-4">
-                  <p className="text-xs text-ink-muted">Verified</p>
-                  <p className="mt-1 text-2xl font-extrabold text-primary tabular-nums">
-                    {overview.counts.verifiedListings}
-                  </p>
-                </div>
-                <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-4">
-                  <p className="text-xs text-ink-muted">Open reports</p>
-                  <p className="mt-1 text-2xl font-semibold text-primary tabular-nums">
-                    {overview.counts.openReports}
-                  </p>
-                </div>
-                <div className="col-span-2 lg:col-span-1 rounded-[var(--radius-card)] border border-hairline bg-card p-4">
-                  <p className="text-xs text-ink-muted">Active categories</p>
-                  <p className="mt-1 text-2xl font-semibold text-primary tabular-nums">
-                    {overview.counts.activeCategories}
-                  </p>
-                </div>
-              </div>
-            )
           )}
 
           {/* Section Tabs */}
@@ -625,7 +636,7 @@ export function AdminPage({
                               onClick={() => void handleQuickStatus(item, 'under_review')}
                               className="ofu-btn-interactive min-h-9 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-primary disabled:opacity-50 cursor-pointer"
                             >
-                              Mark Under review
+                              Mark under review
                             </button>
                           )}
                           {item.status !== 'published' && (
@@ -712,6 +723,7 @@ export function AdminPage({
               }}
             />
           )}
+        </div>
         </div>
       )}
     </ProtectedRouteGate>

@@ -32,6 +32,7 @@ export interface RawOpportunityRow {
   amount_min: number | null;
   amount_max: number | null;
   currency: string | null;
+  opens_at?: string | null;
   deadline_at: string | null;
   deadline_timezone: string | null;
   is_rolling: boolean;
@@ -70,7 +71,7 @@ export interface RawOpportunityRow {
     | null;
 }
 
-export const SUMMARY_SELECT = `
+const SUMMARY_SELECT_BASE = `
   id,
   slug,
   title,
@@ -94,7 +95,19 @@ export const SUMMARY_SELECT = `
   opportunity_tags ( tags ( id, name, slug, tag_type ) )
 `;
 
-const DETAIL_SELECT = `
+export const SUMMARY_SELECT = `opens_at, ${SUMMARY_SELECT_BASE}`;
+
+function isMissingOpensAtError(
+  err: { code?: string; message?: string } | null | undefined
+): boolean {
+  if (!err) return false;
+  return (
+    (err.code === '42703' || err.code === 'PGRST204') &&
+    /opens_at/i.test(err.message ?? '')
+  );
+}
+
+const DETAIL_SELECT_BASE = `
   id,
   slug,
   title,
@@ -129,6 +142,8 @@ const DETAIL_SELECT = `
   opportunity_tags ( tags ( id, name, slug, tag_type ) )
 `;
 
+const DETAIL_SELECT = `opens_at, ${DETAIL_SELECT_BASE}`;
+
 function firstOrNull<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null;
   return Array.isArray(val) ? (val[0] ?? null) : val;
@@ -162,6 +177,7 @@ export function mapSummary(row: RawOpportunityRow): OpportunitySummary {
     amount_min: row.amount_min,
     amount_max: row.amount_max,
     currency: row.currency,
+    opens_at: row.opens_at ?? null,
     deadline_at: row.deadline_at,
     deadline_timezone: row.deadline_timezone,
     is_rolling: row.is_rolling,
@@ -180,6 +196,7 @@ export function mapSummary(row: RawOpportunityRow): OpportunitySummary {
       : null,
     tags: mapTags(row.opportunity_tags),
     labels: computeOpportunityLabels({
+      opens_at: row.opens_at ?? null,
       deadline_at: row.deadline_at,
       is_rolling: row.is_rolling,
       published_at: row.published_at,
@@ -293,13 +310,27 @@ export async function queryExploreOpportunities(
       .order('published_at', { ascending: false }),
   ]);
 
-  if (catsRes.error || tagsRes.error || oppsRes.error) {
+  let oppsData: unknown = oppsRes.data;
+  let oppsError = oppsRes.error;
+  if (isMissingOpensAtError(oppsError)) {
+    const fallback = await anon
+      .from('opportunities')
+      .select(
+        `${SUMMARY_SELECT_BASE}, description, eligibility_text, who_can_apply`
+      )
+      .eq('status', 'published')
+      .order('published_at', { ascending: false });
+    oppsData = fallback.data;
+    oppsError = fallback.error;
+  }
+
+  if (catsRes.error || tagsRes.error || oppsError) {
     throw new Error('DIRECTORY_QUERY_FAILED');
   }
 
   const categories = (catsRes.data ?? []) as CategoryRecord[];
   const tags = (tagsRes.data ?? []) as TagRecord[];
-  const rawRows = (oppsRes.data ?? []) as unknown as RawOpportunityRow[];
+  const rawRows = (oppsData ?? []) as unknown as RawOpportunityRow[];
 
   const mappedWithText = rawRows.map((row) => ({
     summaryItem: mapSummary(row),
@@ -362,13 +393,19 @@ export async function queryExploreOpportunities(
         return false;
       }
       if (deadline) {
+        if (deadline === 'opens_soon' && !summaryItem.labels.isOpensSoon) {
+          return false;
+        }
         if (deadline === 'closing_soon' && !summaryItem.labels.isClosingSoon) {
           return false;
         }
         if (deadline === 'rolling' && !summaryItem.is_rolling) {
           return false;
         }
-        if (deadline === 'open' && summaryItem.labels.isExpired) {
+        if (
+          deadline === 'open' &&
+          (summaryItem.labels.isExpired || summaryItem.labels.isOpensSoon)
+        ) {
           return false;
         }
         if (deadline === 'expired' && !summaryItem.labels.isExpired) {
@@ -391,6 +428,25 @@ export async function queryExploreOpportunities(
       const aTime = a.deadline_at ? Date.parse(a.deadline_at) : Number.MAX_SAFE_INTEGER;
       const bTime = b.deadline_at ? Date.parse(b.deadline_at) : Number.MAX_SAFE_INTEGER;
       return aTime - bTime;
+    });
+  } else if (sort === 'opening_soon' || sort === 'opens_at') {
+    filtered = filtered.sort((a, b) => {
+      const aHas = Boolean(a.opens_at && !Number.isNaN(Date.parse(a.opens_at)));
+      const bHas = Boolean(b.opens_at && !Number.isNaN(Date.parse(b.opens_at)));
+      if (aHas !== bHas) {
+        return aHas ? -1 : 1;
+      }
+      if (!aHas && !bHas) {
+        const aPub = a.published_at ? Date.parse(a.published_at) : 0;
+        const bPub = b.published_at ? Date.parse(b.published_at) : 0;
+        return bPub - aPub;
+      }
+      if (a.labels.isOpensSoon !== b.labels.isOpensSoon) {
+        return a.labels.isOpensSoon ? -1 : 1;
+      }
+      const aOpen = Date.parse(a.opens_at!);
+      const bOpen = Date.parse(b.opens_at!);
+      return aOpen - bOpen;
     });
   } else {
     filtered = filtered.sort((a, b) => {
@@ -443,11 +499,24 @@ export async function queryHomepageHighlights(): Promise<HighlightsResponse> {
       .eq('status', 'published'),
   ]);
 
-  if (catsRes.error || oppsRes.error) {
+  let oppsData: unknown = oppsRes.data;
+  let oppsError = oppsRes.error;
+  if (isMissingOpensAtError(oppsError)) {
+    const fallback = await anon
+      .from('opportunities')
+      .select(SUMMARY_SELECT_BASE)
+      .eq('status', 'published')
+      .order('published_at', { ascending: false })
+      .limit(12);
+    oppsData = fallback.data;
+    oppsError = fallback.error;
+  }
+
+  if (catsRes.error || oppsError) {
     throw new Error('DIRECTORY_QUERY_FAILED');
   }
 
-  const all = ((oppsRes.data ?? []) as unknown as RawOpportunityRow[]).map(
+  const all = ((oppsData ?? []) as unknown as RawOpportunityRow[]).map(
     mapSummary
   );
   const latest = all.slice(0, 3);
@@ -511,39 +580,76 @@ export async function queryOpportunityBySlug(
   const cleanSlug = slug.trim();
   if (!cleanSlug) return null;
 
-  const { data, error } = await anon
+  const initial = await anon
     .from('opportunities')
     .select(DETAIL_SELECT)
     .eq('slug', cleanSlug)
     .eq('status', 'published')
     .maybeSingle();
 
-  if (error) {
+  let rawData: unknown = initial.data;
+  let queryError = initial.error;
+  if (isMissingOpensAtError(queryError)) {
+    const fallback = await anon
+      .from('opportunities')
+      .select(DETAIL_SELECT_BASE)
+      .eq('slug', cleanSlug)
+      .eq('status', 'published')
+      .maybeSingle();
+    rawData = fallback.data;
+    queryError = fallback.error;
+  }
+
+  if (queryError) {
     throw new Error('DIRECTORY_QUERY_FAILED');
   }
 
-  if (!data) {
+  if (!rawData) {
     return null;
   }
 
-  return mapDetail(data as unknown as RawOpportunityRow);
+  return mapDetail(rawData as unknown as RawOpportunityRow);
 }
 
 export async function queryPublishedSlugsForSitemap(): Promise<
-  { slug: string; updated_at: string }[]
+  { slug: string; updated_at: string; opens_at?: string }[]
 > {
   const anon = createSupabaseAnonClient();
   if (!anon) return [];
 
-  const { data, error } = await anon
+  const initial = await anon
     .from('opportunities')
-    .select('slug, updated_at')
+    .select('slug, updated_at, opens_at')
     .eq('status', 'published')
     .eq('is_sample', false)
     .order('published_at', { ascending: false });
 
-  if (error || !data) return [];
-  return data as { slug: string; updated_at: string }[];
+  let rawData: unknown = initial.data;
+  let queryError = initial.error;
+  if (isMissingOpensAtError(queryError)) {
+    const fallback = await anon
+      .from('opportunities')
+      .select('slug, updated_at')
+      .eq('status', 'published')
+      .eq('is_sample', false)
+      .order('published_at', { ascending: false });
+    rawData = fallback.data;
+    queryError = fallback.error;
+  }
+
+  if (queryError || !rawData) return [];
+  return (rawData as { slug: string; updated_at: string; opens_at?: string | null }[]).map(
+    (row) => {
+      const entry: { slug: string; updated_at: string; opens_at?: string } = {
+        slug: row.slug,
+        updated_at: row.updated_at,
+      };
+      if (row.opens_at && row.opens_at.trim()) {
+        entry.opens_at = row.opens_at;
+      }
+      return entry;
+    }
+  );
 }
 
 const ALLOWED_REPORT_REASONS = new Set([

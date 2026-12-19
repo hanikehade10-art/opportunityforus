@@ -17,7 +17,7 @@ const MODAL_COPY: Record<
     note: 'You never need an account to search or read public opportunities.',
   },
   signup: {
-    title: 'Get Started with OpportunityForUs',
+    title: 'Get started with OpportunityForUs',
     body: 'Create a free account in under a minute. Education fields, school names, and CVs are always optional.',
     note: 'Questions or feedback? Reach us anytime at hello.opportunityforus@gmail.com.',
   },
@@ -84,7 +84,7 @@ export function ActionNoticeModal({ intent, onClose }: ActionNoticeModalProps) {
             className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover transition-colors duration-150"
           >
             <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Email Us</span>
+            <span>Email us</span>
           </a>
           <button
             type="button"

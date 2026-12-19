@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 import { BackButton } from '../components/BackButton';
+import { BrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import { getSupabaseBrowserClient } from '../lib/supabaseClient';
 import { toFriendlyAuthError } from '../lib/authErrors';
@@ -66,7 +67,7 @@ export function AuthCallbackPage({
       const supabase = getSupabaseBrowserClient();
       if (!supabase) {
         if (!active) return;
-        setErrorMsg('Authentication service is unavailable right now.');
+        setErrorMsg('The authentication service is unavailable right now.');
         setStatus('error');
         return;
       }
@@ -150,7 +151,11 @@ export function AuthCallbackPage({
     <div className="mx-auto max-w-md px-4 py-8 sm:px-6 sm:py-12 space-y-6">
       <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
 
-      <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 sm:p-8 space-y-4">
+      <div className="overflow-hidden rounded-[var(--radius-card)] border border-hairline bg-white shadow-[0_12px_32px_-20px_rgba(11,31,68,0.2)]">
+        <div className="surface-primary ofu-navy-band px-6 py-4">
+          <BrandLogo variant="light" size="sm" />
+        </div>
+        <div className="p-6 sm:p-8 space-y-4">
         {effectiveStatus === 'checking' ? (
           <>
             <h1 className="text-2xl font-semibold text-primary">
@@ -217,6 +222,7 @@ export function AuthCallbackPage({
             </div>
           </>
         )}
+        </div>
       </div>
     </div>
   );
