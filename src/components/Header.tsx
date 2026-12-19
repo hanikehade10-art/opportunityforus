@@ -100,7 +100,7 @@ export function Header({
                   : 'ofu-glass-header-blur'
               } ${
                 scrolled
-                  ? 'max-w-5xl py-2 border-primary shadow-[0_10px_28px_-12px_rgba(22,163,74,0.34)]'
+                  ? 'max-w-5xl py-2 border-primary shadow-[0_10px_28px_-12px_rgba(6,78,59,0.28)]'
                   : 'max-w-6xl py-3 border-hairline shadow-sm'
               }`
             : 'mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8'

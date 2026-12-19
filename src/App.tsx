@@ -108,8 +108,8 @@ const AUDIENCE_ACCENTS: Record<
   { border: string; iconBox: string; iconColor: string }
 > = {
   'students-and-learners': {
-    border: 'border-l-[#15803D]',
-    iconBox: 'bg-[#15803D]',
+    border: 'border-l-[#064e3b]',
+    iconBox: 'bg-[#064e3b]',
     iconColor: 'text-white',
   },
   'graduates-and-job-seekers': {
@@ -118,8 +118,8 @@ const AUDIENCE_ACCENTS: Record<
     iconColor: 'text-[#1e3a8a]',
   },
   'entrepreneurs-and-business-owners': {
-    border: 'border-l-[#F5A623]',
-    iconBox: 'bg-[#F5A623]',
+    border: 'border-l-[#F5B21B]',
+    iconBox: 'bg-[#F5B21B]',
     iconColor: 'text-[#111827]',
   },
   'artisans-and-skilled-workers': {
@@ -128,9 +128,9 @@ const AUDIENCE_ACCENTS: Record<
     iconColor: 'text-[#78350f]',
   },
   'farmers-and-agricultural-workers': {
-    border: 'border-l-[#16A34A]',
-    iconBox: 'bg-[#DCFCE7] border border-[#16A34A]/45',
-    iconColor: 'text-[#15803D]',
+    border: 'border-l-[#064e3b]',
+    iconBox: 'bg-[#F3F4F6] border border-[#064e3b]/40',
+    iconColor: 'text-[#064e3b]',
   },
   'creative-and-entertainment-professionals': {
     border: 'border-l-[#7e22ce]',
