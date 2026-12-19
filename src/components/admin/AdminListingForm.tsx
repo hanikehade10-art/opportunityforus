@@ -839,7 +839,7 @@ export function AdminListingForm({
       <div className="rounded-[var(--radius-card)] border border-verified/35 bg-verified-surface p-4 sm:p-5 space-y-3">
         <div className="flex items-center gap-2 text-verified">
           <ShieldCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <h3 className="font-sans text-sm font-semibold">
+          <h3 className="font-sans text-sm font-extrabold text-primary">
             Verification (admins only)
           </h3>
         </div>
@@ -925,7 +925,7 @@ export function AdminListingForm({
         <button
           type="submit"
           disabled={saving}
-          className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover disabled:opacity-60 cursor-pointer"
+          className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-60 cursor-pointer"
         >
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
           <span>{saving ? 'Saving...' : isEditing ? 'Save changes' : 'Create listing'}</span>

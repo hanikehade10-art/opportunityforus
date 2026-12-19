@@ -162,7 +162,7 @@ export function DashboardPage({
                   e.preventDefault();
                   onNavigate('/saved');
                 }}
-                className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-semibold text-primary hover:bg-accent-hover whitespace-nowrap"
+                className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover whitespace-nowrap"
               >
                 <Bookmark className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Saved ({savedCount})</span>

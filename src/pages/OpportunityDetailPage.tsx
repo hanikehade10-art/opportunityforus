@@ -182,7 +182,7 @@ export function OpportunityDetailPage({
               e.preventDefault();
               onNavigate('/explore');
             }}
-            className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover"
+            className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
           >
             <span>Browse Explore Opportunities</span>
           </a>
@@ -214,7 +214,7 @@ export function OpportunityDetailPage({
       {opportunity.is_sample && (
         <div
           role="note"
-          className="rounded-[var(--radius-control)] border border-primary/35 bg-accent/20 px-4 py-3 text-sm text-primary"
+          className="rounded-[var(--radius-control)] border border-primary/35 bg-accent/20 px-4 py-3 text-sm text-ink"
         >
           <strong>SAMPLE LISTING:</strong> This is a fictional demonstration
           record created for testing. Its organisation details and links are
@@ -273,7 +273,7 @@ export function OpportunityDetailPage({
             href={opportunity.apply_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover"
+            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
           >
             <span>Apply on the official site</span>
             <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />

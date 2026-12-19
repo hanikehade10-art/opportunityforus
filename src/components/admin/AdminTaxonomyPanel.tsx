@@ -208,7 +208,7 @@ export function AdminTaxonomyPanel({
             <button
               type="submit"
               disabled={busy}
-              className="ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] bg-accent px-4 text-sm font-semibold text-primary hover:bg-accent-hover disabled:opacity-60 cursor-pointer"
+              className="ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] bg-accent px-4 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-60 cursor-pointer"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>Add category</span>

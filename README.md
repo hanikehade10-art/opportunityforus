@@ -28,12 +28,15 @@ Educational background, qualifications, profession, skill level, social status, 
 
 Defined in `src/index.css`:
 
-- **Primary Deep Green:** `#064e3b`
-- **Accent Gold (buttons & highlights with `#064e3b` text; never used as text on white):** `#F5A623`
-- **Page Background:** `#FAF8F3`
-- **Card Surface:** `#F1F1EE`
-- **Body Text:** `#1F2937`
-- **Verified Badge Green:** `#059669`
+- **Primary Green (buttons, headers, footer, links):** `#15803D`
+- **Primary Green Hover:** `#166534`
+- **Decorative Green (icons, lines, hover glows — never text):** `#16A34A`
+- **Soft Green Tint:** `#DCFCE7`
+- **Accent Gold (highlights & buttons with `#111827` text; never green text on gold or gold text on white):** `#F5A623`
+- **Page Background:** `#FFFFFF`
+- **Card / Section Surface:** `#FFFFFF` (with `2px` `#E5E7EB` border) or `#F3F4F6`
+- **Body Text:** `#111827`
+- **Muted Text:** `#374151`
 
 ---
 

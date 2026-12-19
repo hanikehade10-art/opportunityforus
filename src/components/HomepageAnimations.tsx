@@ -133,12 +133,12 @@ export function HomepageIntroPreloader({
       {/* Top wipe curtain */}
       <div
         aria-hidden="true"
-        className="ofu-preloader-half-top fixed inset-x-0 top-0 h-1/2 bg-[#064e3b]"
+        className="ofu-preloader-half-top fixed inset-x-0 top-0 h-1/2 bg-[#15803D]"
       />
       {/* Bottom wipe curtain */}
       <div
         aria-hidden="true"
-        className="ofu-preloader-half-bottom fixed inset-x-0 bottom-0 h-1/2 bg-[#064e3b]"
+        className="ofu-preloader-half-bottom fixed inset-x-0 bottom-0 h-1/2 bg-[#15803D]"
       />
 
       {/* Full-screen accessible skip button */}
@@ -150,13 +150,13 @@ export function HomepageIntroPreloader({
           opening ? 'opacity-0' : 'opacity-100'
         }`}
       >
-        <span className="font-display text-lg font-semibold tracking-tight text-[#FAF8F3]">
+        <span className="font-display text-xl font-extrabold tracking-tight text-white">
           OpportunityForUs
         </span>
-        <span className="h-[2px] w-full max-w-md overflow-hidden rounded-full bg-[#FAF8F3]/20">
+        <span className="h-[3px] w-full max-w-md overflow-hidden rounded-full bg-white/30">
           <span className="ofu-preloader-line block h-full w-full bg-[#F5A623]" />
         </span>
-        <span className="text-xs font-medium text-[#FAF8F3]/90">
+        <span className="text-xs font-bold text-white">
           Tap anywhere to skip
         </span>
       </button>
@@ -165,8 +165,8 @@ export function HomepageIntroPreloader({
 }
 
 /* =========================================================================
-   3. Scroll-linked text reveal: muted grey (#9CA3AF) -> deep green (#064e3b)
-      word by one as visitor scrolls.
+   3. Scroll-linked text reveal: muted grey (#9CA3AF) -> bright green (#15803D)
+      word by word as visitor scrolls.
    ========================================================================= */
 const STATEMENT_WORDS =
   'OpportunityForUs is for everyone, whatever your background, skills or status.'.split(
@@ -238,7 +238,7 @@ export function ScrollTextReveal({
               <span
                 key={`${word}-${idx}`}
                 style={{
-                  color: active ? '#064e3b' : '#9CA3AF',
+                  color: active ? '#15803D' : '#9CA3AF',
                   transition: caps.disableMotion ? 'none' : 'color 220ms ease-out',
                 }}
                 className="inline-block mr-[0.28em]"
@@ -422,7 +422,7 @@ export function ScrollProgressTimeline({
               transform: `scaleY(${progress})`,
               transformOrigin: 'top',
             }}
-            className="absolute bottom-4 left-[19px] top-4 w-[3px] rounded-full bg-[#064e3b]"
+            className="absolute bottom-4 left-[19px] top-4 w-[4px] rounded-full bg-[#16A34A]"
           />
 
           {TIMELINE_STEPS.map((step, idx) => {
@@ -608,17 +608,17 @@ export function ScrollScaleJoinCard({
                   transformOrigin: 'center center',
                 }
           }
-          className="surface-primary rounded-[var(--radius-card)] bg-[#064e3b] p-7 text-[#FAF8F3] sm:p-12 shadow-lg"
+          className="surface-primary rounded-[var(--radius-card)] bg-[#15803D] p-7 text-white sm:p-12 shadow-lg"
         >
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl space-y-3">
               <h2
                 id="cta-heading"
-                className="font-display text-3xl font-semibold text-[#FAF8F3] sm:text-4xl"
+                className="font-display text-3xl font-extrabold text-white sm:text-4xl"
               >
                 Join OpportunityForUs
               </h2>
-              <p className="text-sm leading-relaxed text-[#FAF8F3]/90 sm:text-base">
+              <p className="text-sm font-semibold leading-relaxed text-white sm:text-base">
                 Opportunities Without Limits. Create a free account to save
                 listings, track real deadlines, and discover programmes open to
                 everyone—or share a genuine opportunity with the community.
@@ -632,7 +632,7 @@ export function ScrollScaleJoinCard({
                   e.preventDefault();
                   onNavigate(isVerified ? '/dashboard' : '/signup');
                 }}
-                className="ofu-home-btn-tap inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] bg-[#F5A623] px-6 py-2.5 text-sm font-semibold text-[#064e3b] hover:bg-[#e09416] whitespace-nowrap"
+                className="ofu-home-btn-tap inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] bg-[#F5A623] px-6 py-3 text-sm font-extrabold text-[#111827] hover:bg-[#e09416] whitespace-nowrap"
               >
                 {isVerified ? 'Go to Dashboard' : 'Get Started Free'}
               </a>
@@ -642,14 +642,14 @@ export function ScrollScaleJoinCard({
                   e.preventDefault();
                   onNavigate('/explore');
                 }}
-                className="ofu-home-btn-tap inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] border border-[#FAF8F3]/40 bg-transparent px-5 py-2.5 text-sm font-semibold text-[#FAF8F3] hover:bg-[#FAF8F3]/10 whitespace-nowrap"
+                className="ofu-home-btn-tap inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] border-2 border-white bg-transparent px-5 py-3 text-sm font-bold text-white hover:bg-white/15 whitespace-nowrap"
               >
                 Explore Opportunities
               </a>
               <button
                 type="button"
                 onClick={onPostOpportunity}
-                className="ofu-home-btn-tap inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] border border-[#FAF8F3]/25 bg-[#043927] px-5 py-2.5 text-sm font-semibold text-[#FAF8F3] hover:bg-[#FAF8F3]/15 whitespace-nowrap cursor-pointer"
+                className="ofu-home-btn-tap inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] border-2 border-white/80 bg-[#166534] px-5 py-3 text-sm font-bold text-white hover:bg-white/20 whitespace-nowrap cursor-pointer"
               >
                 Post an Opportunity
               </button>

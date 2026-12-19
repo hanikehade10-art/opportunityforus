@@ -100,8 +100,8 @@ export function Header({
                   : 'ofu-glass-header-blur'
               } ${
                 scrolled
-                  ? 'max-w-5xl py-2 border-primary/20 shadow-[0_10px_30px_-14px_rgba(6,78,59,0.28)]'
-                  : 'max-w-6xl py-3 border-hairline/90 shadow-sm'
+                  ? 'max-w-5xl py-2 border-primary shadow-[0_10px_28px_-12px_rgba(22,163,74,0.34)]'
+                  : 'max-w-6xl py-3 border-hairline shadow-sm'
               }`
             : 'mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8'
         }
@@ -110,7 +110,7 @@ export function Header({
         <a
           href="/"
           onClick={(e) => handleLinkClick(e, '/')}
-          className="font-display text-lg sm:text-xl font-semibold tracking-tight text-primary whitespace-nowrap shrink-0"
+          className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-primary whitespace-nowrap shrink-0"
         >
           OpportunityForUs
         </a>
@@ -207,7 +207,7 @@ export function Header({
               <button
                 type="button"
                 onClick={() => handleNavAction('/verify-email')}
-                className="inline-flex min-h-10 items-center justify-center rounded-[var(--radius-control)] ofu-btn-interactive bg-accent px-4 py-2 text-sm font-semibold text-primary transition-colors duration-150 hover:bg-accent-hover whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-10 items-center justify-center rounded-[var(--radius-control)] ofu-btn-interactive bg-accent px-4 py-2 text-sm font-bold text-ink transition-colors duration-150 hover:bg-accent-hover whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Verify email
               </button>
@@ -231,7 +231,7 @@ export function Header({
               <a
                 href="/signup"
                 onClick={(e) => handleLinkClick(e, '/signup')}
-                className="inline-flex min-h-10 items-center justify-center rounded-[var(--radius-control)] ofu-btn-interactive bg-accent px-4 py-2 text-sm font-semibold text-primary transition-colors duration-150 hover:bg-accent-hover whitespace-nowrap shrink-0"
+                className="inline-flex min-h-10 items-center justify-center rounded-[var(--radius-control)] ofu-btn-interactive bg-accent px-4 py-2 text-sm font-bold text-ink transition-colors duration-150 hover:bg-accent-hover whitespace-nowrap shrink-0"
               >
                 Get Started
               </a>
@@ -264,7 +264,7 @@ export function Header({
             isHomeGlass
               ? `ofu-fade-in pointer-events-auto mx-auto mt-2 ${
                   scrolled ? 'max-w-5xl' : 'max-w-6xl'
-                } rounded-2xl border border-hairline bg-[#FAF8F3]/98 px-4 py-4 shadow-lg lg:hidden`
+                } rounded-2xl border border-hairline bg-white px-4 py-4 shadow-lg lg:hidden`
               : 'ofu-fade-in border-t border-hairline bg-card px-4 py-4 lg:hidden'
           }
         >
@@ -327,7 +327,7 @@ export function Header({
                 <button
                   type="button"
                   onClick={() => handleNavAction('/verify-email')}
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover cursor-pointer"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
                 >
                   Verify email
                 </button>
@@ -351,7 +351,7 @@ export function Header({
                 <button
                   type="button"
                   onClick={() => handleNavAction('/signup')}
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover cursor-pointer"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
                 >
                   Get Started
                 </button>

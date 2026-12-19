@@ -115,7 +115,7 @@ export function SavedOpportunitiesPage({
                   e.preventDefault();
                   onNavigate('/explore');
                 }}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
               >
                 <span>Explore Opportunities</span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -202,7 +202,7 @@ export function SavedOpportunitiesPage({
                         e.preventDefault();
                         onNavigate(detailHref);
                       }}
-                      className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-semibold text-primary hover:bg-accent-hover whitespace-nowrap"
+                      className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover whitespace-nowrap"
                     >
                       <span>View details</span>
                       <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />

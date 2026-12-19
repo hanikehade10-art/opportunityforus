@@ -108,44 +108,44 @@ const AUDIENCE_ACCENTS: Record<
   { border: string; iconBox: string; iconColor: string }
 > = {
   'students-and-learners': {
-    border: 'border-l-[#064e3b]',
-    iconBox: 'bg-[#064e3b]',
-    iconColor: 'text-surface-white',
+    border: 'border-l-[#15803D]',
+    iconBox: 'bg-[#15803D]',
+    iconColor: 'text-white',
   },
   'graduates-and-job-seekers': {
     border: 'border-l-[#1d4ed8]',
-    iconBox: 'bg-[#dbeafe] border border-[#1d4ed8]/25',
+    iconBox: 'bg-[#dbeafe] border border-[#1d4ed8]/35',
     iconColor: 'text-[#1e3a8a]',
   },
   'entrepreneurs-and-business-owners': {
-    border: 'border-l-[#f5a623]',
-    iconBox: 'bg-[#f5a623]',
-    iconColor: 'text-[#064e3b]',
+    border: 'border-l-[#F5A623]',
+    iconBox: 'bg-[#F5A623]',
+    iconColor: 'text-[#111827]',
   },
   'artisans-and-skilled-workers': {
     border: 'border-l-[#b45309]',
-    iconBox: 'bg-[#fef3c7] border border-[#b45309]/25',
+    iconBox: 'bg-[#fef3c7] border border-[#b45309]/35',
     iconColor: 'text-[#78350f]',
   },
   'farmers-and-agricultural-workers': {
-    border: 'border-l-[#059669]',
-    iconBox: 'bg-[#ecfdf5] border border-[#059669]/30',
-    iconColor: 'text-[#064e3b]',
+    border: 'border-l-[#16A34A]',
+    iconBox: 'bg-[#DCFCE7] border border-[#16A34A]/45',
+    iconColor: 'text-[#15803D]',
   },
   'creative-and-entertainment-professionals': {
     border: 'border-l-[#7e22ce]',
-    iconBox: 'bg-[#f3e8ff] border border-[#7e22ce]/25',
+    iconBox: 'bg-[#f3e8ff] border border-[#7e22ce]/35',
     iconColor: 'text-[#581c87]',
   },
   'community-members-and-individuals': {
     border: 'border-l-[#0f766e]',
-    iconBox: 'bg-[#ccfbf1] border border-[#0f766e]/25',
+    iconBox: 'bg-[#ccfbf1] border border-[#0f766e]/35',
     iconColor: 'text-[#115e59]',
   },
   'organisations-and-providers': {
-    border: 'border-l-[#374151]',
-    iconBox: 'bg-[#e5e7eb] border border-[#374151]/25',
-    iconColor: 'text-[#1f2937]',
+    border: 'border-l-[#111827]',
+    iconBox: 'bg-[#e5e7eb] border border-[#111827]/25',
+    iconColor: 'text-[#111827]',
   },
 };
 
@@ -456,7 +456,7 @@ export default function App() {
     <div id="top" className="min-h-screen flex flex-col bg-canvas text-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[var(--radius-control)] focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[var(--radius-control)] focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-ink"
       >
         Skip to main content
       </a>
@@ -659,7 +659,7 @@ export default function App() {
                   e.preventDefault();
                   navigate('/explore');
                 }}
-                className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover"
+                className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
               >
                 Explore Opportunities
               </a>
@@ -729,7 +729,7 @@ export default function App() {
                         </div>
                         <button
                           type="submit"
-                          className="ofu-home-btn-tap inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover whitespace-nowrap shrink-0 cursor-pointer"
+                          className="ofu-home-btn-tap inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <span>Search</span>
                         </button>
@@ -744,7 +744,7 @@ export default function App() {
                           e.preventDefault();
                           navigate('/explore');
                         }}
-                        className="ofu-home-btn-tap group inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover whitespace-nowrap"
+                        className="ofu-home-btn-tap group inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover whitespace-nowrap"
                       >
                         <span>Explore Opportunities</span>
                         <ArrowRight className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />

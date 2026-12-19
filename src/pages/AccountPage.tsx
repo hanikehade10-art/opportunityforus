@@ -272,7 +272,7 @@ export function AccountPage({
                   Your profile
                 </h2>
               </div>
-              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-verified">
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 <span>Verified email: {user?.email}</span>
               </p>
@@ -481,7 +481,7 @@ export function AccountPage({
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
+                  className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
                 >
                   {savingProfile ? 'Saving profile...' : 'Save profile'}
                 </button>
@@ -581,7 +581,7 @@ export function AccountPage({
               <button
                 type="submit"
                 disabled={savingPassword}
-                className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-semibold text-primary hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
               >
                 {savingPassword ? 'Updating...' : 'Update password'}
               </button>

@@ -237,7 +237,7 @@ export function ContactPage({
 
             <button
               type="submit"
-              className="ofu-btn-interactive inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover sm:w-auto cursor-pointer"
+              className="ofu-btn-interactive inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover sm:w-auto cursor-pointer"
             >
               <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Prepare email</span>

@@ -146,7 +146,7 @@ export function ResetPasswordPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/dashboard')}
-                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-semibold text-primary hover:bg-accent-hover cursor-pointer"
+                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
               >
                 Go to Dashboard
               </button>
@@ -171,7 +171,7 @@ export function ResetPasswordPage({
                 e.preventDefault();
                 onNavigate('/forgot-password');
               }}
-              className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-semibold text-primary hover:bg-accent-hover"
+              className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover"
             >
               Request a new reset link
             </a>
@@ -244,7 +244,7 @@ export function ResetPasswordPage({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
             >
               {submitting ? 'Updating password...' : 'Update password'}
             </button>

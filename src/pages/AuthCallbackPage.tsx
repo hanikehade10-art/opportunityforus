@@ -175,7 +175,7 @@ export function AuthCallbackPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/dashboard')}
-                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover cursor-pointer"
+                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
               >
                 Go to Dashboard
               </button>
@@ -203,7 +203,7 @@ export function AuthCallbackPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/login')}
-                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover cursor-pointer"
+                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
               >
                 Return to Log in
               </button>

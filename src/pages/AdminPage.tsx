@@ -276,7 +276,7 @@ export function AdminPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/dashboard')}
-                className="ofu-btn-interactive min-h-11 rounded-[var(--radius-control)] bg-accent px-5 text-sm font-semibold text-primary hover:bg-accent-hover cursor-pointer"
+                className="ofu-btn-interactive min-h-11 rounded-[var(--radius-control)] bg-accent px-5 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
               >
                 Go to Dashboard
               </button>
@@ -318,7 +318,7 @@ export function AdminPage({
                   setEditingItem(null);
                   setCreatingNew(true);
                 }}
-                className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-semibold text-primary hover:bg-accent-hover cursor-pointer"
+                className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>Add opportunity</span>
@@ -369,7 +369,7 @@ export function AdminPage({
                 </div>
                 <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-4">
                   <p className="text-xs text-ink-muted">Verified</p>
-                  <p className="mt-1 text-2xl font-semibold text-verified tabular-nums">
+                  <p className="mt-1 text-2xl font-extrabold text-primary tabular-nums">
                     {overview.counts.verifiedListings}
                   </p>
                 </div>
@@ -569,7 +569,7 @@ export function AdminPage({
                                 {formatStatusBadge(item.status)}
                               </span>
                               {item.is_verified && (
-                                <span className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-verified/35 bg-verified-surface px-2 py-0.5 text-xs font-semibold text-verified">
+                                <span className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-verified bg-verified-surface px-2 py-0.5 text-xs font-bold text-primary">
                                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                                   Verified
                                 </span>

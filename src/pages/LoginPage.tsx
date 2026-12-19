@@ -89,7 +89,7 @@ export function LoginPage({
         {sessionNotice && (
           <div
             role="status"
-            className="rounded-[var(--radius-control)] border border-primary/40 bg-accent/20 p-3.5 text-sm font-medium text-primary"
+            className="rounded-[var(--radius-control)] border border-primary/40 bg-accent/20 p-3.5 text-sm font-medium text-ink"
           >
             {sessionNotice}
           </div>
@@ -205,7 +205,7 @@ export function LoginPage({
           <button
             type="submit"
             disabled={submitting || !authAvailable}
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-semibold text-primary transition-colors duration-150 hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
           >
             {submitting ? 'Logging in...' : 'Log in'}
           </button>

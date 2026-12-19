@@ -257,7 +257,7 @@ export function ExplorePage({
           </div>
           <button
             type="submit"
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2 text-sm font-semibold text-primary hover:bg-accent-hover whitespace-nowrap shrink-0 cursor-pointer"
+            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2 text-sm font-bold text-ink hover:bg-accent-hover whitespace-nowrap shrink-0 cursor-pointer"
           >
             Search
           </button>
@@ -570,7 +570,7 @@ export function ExplorePage({
                     setLocationDraft('');
                     onReplaceRoute('/explore');
                   }}
-                  className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-semibold text-primary hover:bg-accent-hover cursor-pointer"
+                  className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
                 >
                   Show all published opportunities
                 </button>

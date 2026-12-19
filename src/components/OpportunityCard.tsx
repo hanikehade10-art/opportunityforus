@@ -104,7 +104,7 @@ export function OpportunityCard({
             e.preventDefault();
             onNavigate(href);
           }}
-          className="group ofu-btn-interactive inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2.5 text-sm font-semibold text-primary hover:bg-accent-hover whitespace-nowrap sm:flex-none"
+          className="group ofu-btn-interactive inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover whitespace-nowrap sm:flex-none"
         >
           <span>View details</span>
           <ArrowRight

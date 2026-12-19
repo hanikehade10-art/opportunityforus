@@ -24,14 +24,14 @@ export function OpportunityBadges({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {isSample && (
-        <span className="inline-flex items-center gap-1 rounded-md border border-primary/35 bg-accent/25 px-2 py-0.5 text-xs font-bold tracking-wide text-primary">
+        <span className="inline-flex items-center gap-1 rounded-md border border-primary/35 bg-accent/25 px-2 py-0.5 text-xs font-bold tracking-wide text-ink">
           <Tag className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span>SAMPLE</span>
         </span>
       )}
 
       {isVerified && (
-        <span className="inline-flex items-center gap-1 rounded-md border border-verified/40 bg-verified-surface px-2 py-0.5 text-xs font-semibold text-primary">
+        <span className="inline-flex items-center gap-1 rounded-md border border-verified bg-verified-surface px-2 py-0.5 text-xs font-bold text-ink">
           <ShieldCheck className="h-3.5 w-3.5 text-verified shrink-0" aria-hidden="true" />
           <span>Verified</span>
         </span>
@@ -45,7 +45,7 @@ export function OpportunityBadges({
       )}
 
       {!labels.isExpired && labels.isClosingSoon && (
-        <span className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-accent/20 px-2 py-0.5 text-xs font-semibold text-primary">
+        <span className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-accent/20 px-2 py-0.5 text-xs font-bold text-ink">
           <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span>Closing soon</span>
         </span>
