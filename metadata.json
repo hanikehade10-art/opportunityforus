@@ -1,0 +1,6 @@
+{
+  "name": "OpportunityForUs (OFU)",
+  "description": "Opportunities Without Limits. Built in Nigeria. Open to everyone. Designed for global impact.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

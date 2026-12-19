@@ -1,0 +1,4 @@
+# Pre-launch restrictive robots.txt — indexing will be enabled at launch
+# Note: private account and admin routes remain noindex permanently.
+User-agent: *
+Disallow: /

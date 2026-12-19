@@ -1,0 +1,522 @@
+@import "tailwindcss";
+
+@theme {
+  /* Official OpportunityForUs Brand Tokens */
+  --color-primary: #064e3b;
+  --color-primary-hover: #043927;
+  --color-accent: #f5a623;
+  --color-accent-hover: #e09416;
+  --color-canvas: #faf8f3;
+  --color-card: #f1f1ee;
+  --color-surface-white: #ffffff;
+  --color-hairline: #dddcd6;
+  --color-ink: #1f2937;
+  --color-ink-muted: #4b5563;
+  --color-verified: #059669;
+  --color-verified-surface: #ecfdf5;
+
+  /* Typography */
+  --font-display: "Fraunces", Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Spacing & Radius */
+  --radius-card: 0.75rem;
+  --radius-control: 0.5rem;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    line-height: 1.6;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    color: var(--color-primary);
+    text-wrap: balance;
+  }
+
+  /* High-visibility accessible focus rings across all interactive elements */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* High-contrast focus ring when positioned inside deep-green surfaces */
+  .surface-primary :where(a, button, [tabindex]):focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes ofuFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ofuPageForward {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ofuPageBack {
+  from {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ofuCardReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ofuSkeletonPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@layer utilities {
+  .ofu-page-enter {
+    animation: ofuPageForward 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .ofu-page-back {
+    animation: ofuPageBack 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .ofu-fade-in {
+    animation: ofuFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .ofu-card-enter {
+    animation: ofuCardReveal 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .ofu-stagger-1 {
+    animation-delay: 30ms;
+  }
+
+  .ofu-stagger-2 {
+    animation-delay: 60ms;
+  }
+
+  .ofu-stagger-3 {
+    animation-delay: 90ms;
+  }
+
+  .ofu-stagger-4 {
+    animation-delay: 120ms;
+  }
+
+  .ofu-card-interactive {
+    transition:
+      transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 160ms ease-out,
+      background-color 160ms ease-out;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ofu-card-interactive:hover {
+      border-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
+      transform: translate3d(0, -1px, 0);
+    }
+  }
+
+  .ofu-card-interactive:active {
+    transform: scale(0.992);
+  }
+
+  .ofu-btn-interactive {
+    transition:
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 150ms ease-out,
+      border-color 150ms ease-out,
+      color 150ms ease-out;
+  }
+
+  .ofu-btn-interactive:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .ofu-skeleton {
+    background-color: #e4e3dc;
+    border-radius: 0.375rem;
+    animation: ofuSkeletonPulse 1.4s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .ofu-page-enter,
+  .ofu-page-back,
+  .ofu-fade-in,
+  .ofu-card-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .ofu-skeleton {
+    animation: none !important;
+    opacity: 0.85 !important;
+  }
+
+  .ofu-card-interactive:hover,
+  .ofu-card-interactive:active,
+  .ofu-btn-interactive:active:not(:disabled) {
+    transform: none !important;
+  }
+}
+
+/* =========================================================================
+   Homepage-only showcase motion (pure CSS transform/opacity, zero assets)
+   ========================================================================= */
+@keyframes ofuFloatA {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes ofuFloatB {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, 7px, 0);
+  }
+}
+
+@keyframes ofuFloatC {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes ofuFloatD {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, 6px, 0);
+  }
+}
+
+@layer utilities {
+  .ofu-float-a {
+    animation: ofuFloatA 6.4s ease-in-out infinite;
+  }
+
+  .ofu-float-b {
+    animation: ofuFloatB 7.2s ease-in-out infinite;
+  }
+
+  .ofu-float-c {
+    animation: ofuFloatC 6.8s ease-in-out infinite;
+    animation-delay: -1.6s;
+  }
+
+  .ofu-float-d {
+    animation: ofuFloatD 7.6s ease-in-out infinite;
+    animation-delay: -2.2s;
+  }
+
+  .ofu-hero-showcase:hover .ofu-float-a,
+  .ofu-hero-showcase:hover .ofu-float-b,
+  .ofu-hero-showcase:hover .ofu-float-c,
+  .ofu-hero-showcase:hover .ofu-float-d {
+    animation-play-state: paused;
+  }
+
+  /* Scroll-driven reveal for homepage audience cards */
+  .ofu-reveal {
+    opacity: 0;
+    transition:
+      opacity 420ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 460ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .ofu-reveal-left {
+    transform: translate3d(-16px, 12px, 0);
+  }
+
+  .ofu-reveal-right {
+    transform: translate3d(16px, 12px, 0);
+  }
+
+  .ofu-reveal-up {
+    transform: translate3d(0, 16px, 0);
+  }
+
+  .ofu-reveal.is-visible {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+
+  /* Clearly visible tap & hover reactions on homepage cards and buttons */
+  .ofu-home-card-tap {
+    transition:
+      transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 180ms ease-out,
+      border-color 160ms ease-out,
+      background-color 160ms ease-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ofu-home-card-tap:hover {
+      transform: translate3d(0, -3px, 0);
+      box-shadow: 0 10px 22px -12px rgba(6, 78, 59, 0.25);
+      border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+    }
+  }
+
+  .ofu-home-card-tap:active {
+    transform: scale(0.955) !important;
+    background-color: var(--color-surface-white);
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 45%, transparent);
+  }
+
+  .ofu-home-btn-tap {
+    transition:
+      transform 130ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 150ms ease-out,
+      background-color 150ms ease-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .ofu-home-btn-tap:active:not(:disabled) {
+    transform: scale(0.945) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 55%, transparent);
+  }
+}
+
+/* Turn all homepage motion off for slow connections / data-saver mode */
+[data-ofu-lite="true"] .ofu-float-a,
+[data-ofu-lite="true"] .ofu-float-b,
+[data-ofu-lite="true"] .ofu-float-c,
+[data-ofu-lite="true"] .ofu-float-d {
+  animation: none !important;
+  transform: none !important;
+}
+
+[data-ofu-lite="true"] .ofu-reveal {
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ofu-float-a,
+  .ofu-float-b,
+  .ofu-float-c,
+  .ofu-float-d {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .ofu-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .ofu-home-card-tap:hover,
+  .ofu-home-card-tap:active,
+  .ofu-home-btn-tap:active:not(:disabled) {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+}
+
+/* =========================================================================
+   6 Homepage-Only Showcase Scroll Animations (each transition < 700ms)
+   ========================================================================= */
+@keyframes ofuPreloaderLine {
+  from {
+    transform: scaleX(0);
+    opacity: 0.6;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@layer utilities {
+  /* 1. Intro preloader gold line & split curtain wipe */
+  .ofu-preloader-line {
+    transform-origin: center;
+    animation: ofuPreloaderLine 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .ofu-preloader-half-top {
+    transform: translate3d(0, 0, 0);
+    transition: transform 520ms cubic-bezier(0.76, 0, 0.24, 1);
+  }
+
+  .ofu-preloader-half-bottom {
+    transform: translate3d(0, 0, 0);
+    transition: transform 520ms cubic-bezier(0.76, 0, 0.24, 1);
+  }
+
+  .ofu-preloader-open .ofu-preloader-half-top {
+    transform: translate3d(0, -100%, 0);
+  }
+
+  .ofu-preloader-open .ofu-preloader-half-bottom {
+    transform: translate3d(0, 100%, 0);
+  }
+
+  /* 2. Floating rounded glass sticky header (homepage only) */
+  .ofu-glass-header {
+    transition:
+      padding 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 220ms ease-out,
+      background-color 220ms ease-out,
+      border-color 220ms ease-out;
+  }
+
+  .ofu-glass-header-blur {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    background-color: rgba(250, 248, 243, 0.82);
+  }
+
+  .ofu-glass-header-solid {
+    background-color: rgba(250, 248, 243, 0.97);
+  }
+
+  /* 4. Staggered entrance (fade + slide up + subtle blur->sharp, once only) */
+  .ofu-stagger-enter {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+    filter: blur(4px);
+    transition:
+      opacity 480ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 500ms cubic-bezier(0.16, 1, 0.3, 1),
+      filter 480ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .ofu-stagger-enter.is-visible {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+
+  /* 5. Timeline step circle lit state (deep green + soft gold glow) */
+  .ofu-timeline-dot {
+    transition:
+      background-color 280ms ease-out,
+      border-color 280ms ease-out,
+      color 280ms ease-out,
+      box-shadow 360ms ease-out,
+      transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .ofu-timeline-dot.is-lit {
+    background-color: var(--color-primary);
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+    box-shadow: 0 0 0 5px rgba(245, 166, 35, 0.28), 0 4px 12px rgba(245, 166, 35, 0.22);
+    transform: scale(1.06);
+  }
+}
+
+/* Disable blur on low-end phones (<= 4 CPU cores) or slow connections */
+[data-ofu-noblur="true"] .ofu-stagger-enter {
+  filter: none !important;
+  transition:
+    opacity 400ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+[data-ofu-lite="true"] .ofu-stagger-enter {
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+  transition: none !important;
+}
+
+[data-ofu-lite="true"] .ofu-timeline-dot {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ofu-stagger-enter {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+
+  .ofu-glass-header,
+  .ofu-timeline-dot,
+  .ofu-preloader-half-top,
+  .ofu-preloader-half-bottom {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+

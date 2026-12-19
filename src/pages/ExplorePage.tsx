@@ -1,0 +1,677 @@
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Filter,
+  RotateCcw,
+  Search,
+} from 'lucide-react';
+import { ExploreResponse } from '../types/opportunity';
+import { OpportunityCard } from '../components/OpportunityCard';
+import { OpportunityCardSkeleton } from '../components/Skeletons';
+import { BackButton } from '../components/BackButton';
+
+interface ExplorePageProps {
+  queryString: string;
+  hasPreviousPage: boolean;
+  onBack: () => void;
+  onNavigate: (path: string) => void;
+  onReplaceRoute: (path: string) => void;
+}
+
+interface FilterState {
+  q: string;
+  category: string;
+  tag: string;
+  country: string;
+  location: string;
+  format: string;
+  funding: string;
+  deadline: string;
+  sort: string;
+  page: number;
+}
+
+function parseFilters(search: string): FilterState {
+  const sp = new URLSearchParams(search);
+  const pageNum = Number(sp.get('page') || '1');
+  return {
+    q: sp.get('q') ?? '',
+    category: sp.get('category') ?? '',
+    tag: sp.get('tag') ?? '',
+    country: sp.get('country') ?? '',
+    location: sp.get('location') ?? '',
+    format: sp.get('format') ?? '',
+    funding: sp.get('funding') ?? '',
+    deadline: sp.get('deadline') ?? '',
+    sort: sp.get('sort') || 'newest',
+    page: Number.isFinite(pageNum) && pageNum >= 1 ? pageNum : 1,
+  };
+}
+
+function buildExploreUrl(state: FilterState): string {
+  const sp = new URLSearchParams();
+  if (state.q.trim()) sp.set('q', state.q.trim());
+  if (state.category) sp.set('category', state.category);
+  if (state.tag) sp.set('tag', state.tag);
+  if (state.country) sp.set('country', state.country);
+  if (state.location.trim()) sp.set('location', state.location.trim());
+  if (state.format) sp.set('format', state.format);
+  if (state.funding) sp.set('funding', state.funding);
+  if (state.deadline) sp.set('deadline', state.deadline);
+  if (state.sort && state.sort !== 'newest') sp.set('sort', state.sort);
+  if (state.page > 1) sp.set('page', String(state.page));
+  const qs = sp.toString();
+  return qs ? `/explore?${qs}` : '/explore';
+}
+
+const MAX_CACHE_ENTRIES = 20;
+
+export function ExplorePage({
+  queryString,
+  hasPreviousPage,
+  onBack,
+  onNavigate,
+  onReplaceRoute,
+}: ExplorePageProps) {
+  const filters = parseFilters(queryString);
+  const [searchDraft, setSearchDraft] = useState(filters.q);
+  const [locationDraft, setLocationDraft] = useState(filters.location);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const [data, setData] = useState<ExploreResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const cacheRef = useRef<Map<string, ExploreResponse>>(new Map());
+  const dataRef = useRef<ExploreResponse | null>(null);
+  dataRef.current = data;
+
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+
+  useEffect(() => {
+    setSearchDraft(filters.q);
+    setLocationDraft(filters.location);
+  }, [filters.q, filters.location]);
+
+  // Instant debounced keyword & location filtering (no page reload, gentle on slow phones)
+  useEffect(() => {
+    if (searchDraft === filtersRef.current.q) return;
+    const timer = window.setTimeout(() => {
+      const next: FilterState = {
+        ...filtersRef.current,
+        q: searchDraft,
+        page: 1,
+      };
+      onReplaceRoute(buildExploreUrl(next));
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [onReplaceRoute, searchDraft]);
+
+  useEffect(() => {
+    if (locationDraft === filtersRef.current.location) return;
+    const timer = window.setTimeout(() => {
+      const next: FilterState = {
+        ...filtersRef.current,
+        location: locationDraft,
+        page: 1,
+      };
+      onReplaceRoute(buildExploreUrl(next));
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [locationDraft, onReplaceRoute]);
+
+  useEffect(() => {
+    const apiParams = new URLSearchParams(queryString);
+    if (!apiParams.has('pageSize')) {
+      apiParams.set('pageSize', '6');
+    }
+    const cacheKey = apiParams.toString();
+    const cached = cacheRef.current.get(cacheKey);
+
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+      setUpdating(false);
+      setErrorMsg(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setErrorMsg(null);
+    if (dataRef.current) {
+      setUpdating(true);
+    } else {
+      setLoading(true);
+    }
+
+    fetch(`/api/opportunities?${cacheKey}`, { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error('Unable to load opportunities right now.');
+        }
+        return (await res.json()) as ExploreResponse;
+      })
+      .then((json) => {
+        if (!controller.signal.aborted) {
+          const cache = cacheRef.current;
+          if (cache.size >= MAX_CACHE_ENTRIES) {
+            const oldestKey = cache.keys().next().value;
+            if (oldestKey !== undefined) {
+              cache.delete(oldestKey);
+            }
+          }
+          cache.set(cacheKey, json);
+          setData(json);
+          setLoading(false);
+          setUpdating(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setErrorMsg(
+          'We could not load the opportunity directory right now. Please try again.'
+        );
+        setLoading(false);
+        setUpdating(false);
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [queryString]);
+
+  const applyFilterPatch = (patch: Partial<FilterState>) => {
+    const next: FilterState = {
+      ...filters,
+      ...patch,
+      page: patch.page ?? 1,
+    };
+    onReplaceRoute(buildExploreUrl(next));
+  };
+
+  const handleSearchSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    applyFilterPatch({
+      q: searchDraft,
+      location: locationDraft,
+      page: 1,
+    });
+  };
+
+  const hasActiveFilters = Boolean(
+    filters.q ||
+      filters.category ||
+      filters.tag ||
+      filters.country ||
+      filters.location ||
+      filters.format ||
+      filters.funding ||
+      filters.deadline
+  );
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-6">
+      <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
+
+      {/* Page Intro */}
+      <div className="space-y-2 border-b border-hairline pb-6">
+        <h1 className="text-3xl font-semibold text-primary sm:text-4xl">
+          Explore Opportunities
+        </h1>
+        <p className="max-w-3xl text-sm leading-relaxed text-ink-muted sm:text-base">
+          Open to everyone—no account, degree, or CV required. Search and filter
+          published opportunities across trades, farming, funding, work,
+          learning, competitions, hackathons, creative industries, and community
+          impact.
+        </p>
+      </div>
+
+      {/* Keyword Search & Quick Controls */}
+      <form
+        onSubmit={handleSearchSubmit}
+        role="search"
+        aria-label="Search published opportunities"
+        className="space-y-3 rounded-[var(--radius-card)] border border-hairline bg-card p-4 sm:p-5"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1">
+            <label htmlFor="explore-search" className="sr-only">
+              Keyword search
+            </label>
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+              aria-hidden="true"
+            />
+            <input
+              id="explore-search"
+              type="search"
+              value={searchDraft}
+              onChange={(e) => setSearchDraft(e.target.value)}
+              placeholder="Search by keyword, trade, skill, hackathon, grant, or country..."
+              className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white pl-10 pr-4 text-sm text-ink placeholder:text-ink-muted"
+            />
+          </div>
+          <button
+            type="submit"
+            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2 text-sm font-semibold text-primary hover:bg-accent-hover whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Search
+          </button>
+        </div>
+
+        {/* Quick-access row: Hackathons category toggle + mobile filters toggle + sort */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                applyFilterPatch({
+                  category: filters.category === 'hackathons' ? '' : 'hackathons',
+                  tag: '',
+                })
+              }
+              aria-pressed={filters.category === 'hackathons'}
+              className={`ofu-btn-interactive inline-flex min-h-10 items-center justify-center rounded-[var(--radius-control)] border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                filters.category === 'hackathons'
+                  ? 'border-primary bg-primary text-surface-white'
+                  : 'border-hairline bg-surface-white text-primary hover:border-primary/45'
+              }`}
+            >
+              Hackathons
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen((prev) => !prev)}
+              aria-expanded={mobileFiltersOpen}
+              className="ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-1.5 text-xs font-semibold text-primary lg:hidden cursor-pointer"
+            >
+              <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{mobileFiltersOpen ? 'Hide filters' : 'More filters'}</span>
+            </button>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchDraft('');
+                  setLocationDraft('');
+                  onReplaceRoute('/explore');
+                }}
+                className="ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-canvas px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface-white cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reset all</span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="explore-sort"
+              className="text-xs font-semibold text-ink-muted whitespace-nowrap"
+            >
+              Sort by
+            </label>
+            <select
+              id="explore-sort"
+              value={filters.sort}
+              onChange={(e) => applyFilterPatch({ sort: e.target.value })}
+              className="min-h-10 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-1.5 text-xs font-medium text-ink"
+            >
+              <option value="newest">Newest</option>
+              <option value="closing_soon">Closing soon</option>
+            </select>
+          </div>
+        </div>
+      </form>
+
+      {/* Main Two-Column Layout: Filter Sidebar + Results */}
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+        <aside
+          aria-label="Opportunity filters"
+          className={`lg:col-span-4 rounded-[var(--radius-card)] border border-hairline bg-card p-5 space-y-4 ${
+            mobileFiltersOpen ? 'block' : 'hidden lg:block'
+          }`}
+        >
+          <div className="flex items-center justify-between border-b border-hairline pb-3">
+            <h2 className="font-sans text-base font-semibold text-primary">
+              Filter listings
+            </h2>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchDraft('');
+                  setLocationDraft('');
+                  onReplaceRoute('/explore');
+                }}
+                className="text-xs font-semibold text-primary underline underline-offset-4 cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-4">
+            {/* Category */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="filter-category"
+                className="block text-xs font-semibold text-primary"
+              >
+                Category
+              </label>
+              <select
+                id="filter-category"
+                value={filters.category}
+                onChange={(e) => applyFilterPatch({ category: e.target.value })}
+                className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink"
+              >
+                <option value="">All categories</option>
+                {(data?.categories ?? []).map((cat) => (
+                  <option key={cat.id} value={cat.slug}>
+                    {cat.name}
+                  </option>
+                ))}
+                {data &&
+                  !data.categories.some((cat) => cat.slug === 'hackathons') && (
+                    <option value="hackathons">Hackathons</option>
+                  )}
+              </select>
+            </div>
+
+            {/* Type / Tag */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="filter-tag"
+                className="block text-xs font-semibold text-primary"
+              >
+                Opportunity type or audience tag
+              </label>
+              <select
+                id="filter-tag"
+                value={filters.tag}
+                onChange={(e) => applyFilterPatch({ tag: e.target.value })}
+                className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink"
+              >
+                <option value="">All types &amp; audiences</option>
+                {(data?.tags ?? []).map((tag) => (
+                  <option key={tag.id} value={tag.slug}>
+                    {tag.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Country */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="filter-country"
+                className="block text-xs font-semibold text-primary"
+              >
+                Country / eligibility
+              </label>
+              <select
+                id="filter-country"
+                value={filters.country}
+                onChange={(e) => applyFilterPatch({ country: e.target.value })}
+                className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink"
+              >
+                <option value="">All countries</option>
+                <option value="WORLDWIDE">Worldwide only</option>
+                {(data?.countries ?? []).map((code) => (
+                  <option key={code} value={code}>
+                    {code} (includes Worldwide)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Location text */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="filter-location"
+                className="block text-xs font-semibold text-primary"
+              >
+                City or location keyword
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="filter-location"
+                  type="text"
+                  value={locationDraft}
+                  onChange={(e) => setLocationDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      applyFilterPatch({ location: locationDraft });
+                    }
+                  }}
+                  placeholder="e.g. Lagos, Tamale, Remote"
+                  className="min-h-11 flex-1 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
+                />
+                <button
+                  type="button"
+                  onClick={() => applyFilterPatch({ location: locationDraft })}
+                  className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-primary px-3.5 text-xs font-semibold text-surface-white hover:bg-primary-hover cursor-pointer"
+                >
+                  Apply
+                </button>
+              </div>
+            </div>
+
+            {/* Format */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="filter-format"
+                className="block text-xs font-semibold text-primary"
+              >
+                Format
+              </label>
+              <select
+                id="filter-format"
+                value={filters.format}
+                onChange={(e) => applyFilterPatch({ format: e.target.value })}
+                className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink"
+              >
+                <option value="">Any format</option>
+                <option value="online">Online</option>
+                <option value="physical">In person (Physical)</option>
+                <option value="hybrid">Hybrid</option>
+              </select>
+            </div>
+
+            {/* Funding type */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="filter-funding"
+                className="block text-xs font-semibold text-primary"
+              >
+                Funding or reward
+              </label>
+              <select
+                id="filter-funding"
+                value={filters.funding}
+                onChange={(e) => applyFilterPatch({ funding: e.target.value })}
+                className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink"
+              >
+                <option value="">Any funding type</option>
+                {(data?.fundingTypes ?? []).map((ft) => (
+                  <option key={ft} value={ft}>
+                    {ft.charAt(0).toUpperCase() + ft.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Deadline */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="filter-deadline"
+                className="block text-xs font-semibold text-primary"
+              >
+                Deadline status
+              </label>
+              <select
+                id="filter-deadline"
+                value={filters.deadline}
+                onChange={(e) => applyFilterPatch({ deadline: e.target.value })}
+                className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink"
+              >
+                <option value="">All deadlines</option>
+                <option value="open">Currently open</option>
+                <option value="closing_soon">Closing soon (within 14 days)</option>
+                <option value="rolling">Rolling deadline</option>
+                <option value="expired">Expired</option>
+              </select>
+            </div>
+          </div>
+        </aside>
+
+        {/* Results Column */}
+        <section
+          aria-live="polite"
+          aria-label="Opportunity search results"
+          className="lg:col-span-8 space-y-5"
+        >
+          {loading ? (
+            <div role="status" aria-label="Loading opportunities" className="space-y-4">
+              <span className="sr-only">Loading opportunities...</span>
+              <OpportunityCardSkeleton />
+              <OpportunityCardSkeleton />
+              <OpportunityCardSkeleton />
+            </div>
+          ) : errorMsg ? (
+            <div className="ofu-fade-in rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-3">
+              <h2 className="text-lg font-semibold text-primary">
+                Could not load opportunities
+              </h2>
+              <p className="text-sm text-ink-muted">{errorMsg}</p>
+            </div>
+          ) : !data || data.items.length === 0 ? (
+            <div className="ofu-fade-in rounded-[var(--radius-card)] border border-hairline bg-card p-8 space-y-4">
+              <h2 className="text-xl font-semibold text-primary">
+                No matching opportunities found
+              </h2>
+              <p className="text-sm leading-relaxed text-ink-muted">
+                Try clearing one or more filters or using a broader search term
+                such as “grant”, “training”, “farming”, or “hackathon”.
+              </p>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchDraft('');
+                    setLocationDraft('');
+                    onReplaceRoute('/explore');
+                  }}
+                  className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-semibold text-primary hover:bg-accent-hover cursor-pointer"
+                >
+                  Show all published opportunities
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
+                <p className="tabular-nums">
+                  Showing{' '}
+                  <strong className="font-semibold text-primary">
+                    {(data.page - 1) * data.pageSize + 1}–
+                    {Math.min(data.page * data.pageSize, data.total)}
+                  </strong>{' '}
+                  of{' '}
+                  <strong className="font-semibold text-primary">
+                    {data.total}
+                  </strong>{' '}
+                  published opportunities
+                </p>
+                <p className="text-xs tabular-nums">
+                  {updating ? 'Updating...' : `Page ${data.page} of ${data.totalPages}`}
+                </p>
+              </div>
+
+              <div
+                className={`space-y-4 transition-opacity duration-150 ${
+                  updating ? 'opacity-65' : 'opacity-100'
+                }`}
+              >
+                {data.items.map((item, idx) => (
+                  <OpportunityCard
+                    key={item.id}
+                    opportunity={item}
+                    onNavigate={onNavigate}
+                    className={
+                      idx === 1
+                        ? 'ofu-stagger-1'
+                        : idx === 2
+                          ? 'ofu-stagger-2'
+                          : idx >= 3
+                            ? 'ofu-stagger-3'
+                            : ''
+                    }
+                  />
+                ))}
+              </div>
+
+              {/* Pagination */}
+              {data.totalPages > 1 && (
+                <nav
+                  aria-label="Pagination"
+                  className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4"
+                >
+                  <button
+                    type="button"
+                    disabled={data.page <= 1}
+                    onClick={() => applyFilterPatch({ page: data.page - 1 })}
+                    className="ofu-btn-interactive inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-card px-4 py-2 text-sm font-semibold text-primary disabled:opacity-45 hover:bg-surface-white cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    <span>Previous</span>
+                  </button>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {Array.from({ length: data.totalPages }, (_, i) => i + 1).map(
+                      (pageNum) => (
+                        <button
+                          key={pageNum}
+                          type="button"
+                          onClick={() => applyFilterPatch({ page: pageNum })}
+                          aria-current={
+                            pageNum === data.page ? 'page' : undefined
+                          }
+                          className={`ofu-btn-interactive inline-flex min-h-10 min-w-10 items-center justify-center rounded-[var(--radius-control)] border px-3 text-sm font-semibold tabular-nums cursor-pointer ${
+                            pageNum === data.page
+                              ? 'border-primary bg-primary text-surface-white'
+                              : 'border-hairline bg-card text-primary hover:bg-surface-white'
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      )
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={data.page >= data.totalPages}
+                    onClick={() => applyFilterPatch({ page: data.page + 1 })}
+                    className="ofu-btn-interactive inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-card px-4 py-2 text-sm font-semibold text-primary disabled:opacity-45 hover:bg-surface-white cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </nav>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

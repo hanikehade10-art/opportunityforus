@@ -1,0 +1,247 @@
+export type OpportunityFormat = 'online' | 'physical' | 'hybrid';
+
+export type OpportunityStatus =
+  | 'draft'
+  | 'submitted'
+  | 'under_review'
+  | 'published'
+  | 'rejected'
+  | 'expired'
+  | 'archived';
+
+export interface CategoryRecord {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  sort_order: number;
+}
+
+export interface TagRecord {
+  id: string;
+  name: string;
+  slug: string;
+  tag_type: 'audience' | 'subcategory' | 'topic';
+}
+
+export interface OrganisationSummary {
+  id: string;
+  name: string;
+  description?: string;
+  website: string | null;
+  contact_email?: string | null;
+  country: string | null;
+  is_sample: boolean;
+}
+
+export interface OpportunityLabels {
+  isExpired: boolean;
+  isClosingSoon: boolean;
+  isRecentlyAdded: boolean;
+}
+
+export interface OpportunitySummary {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  format: OpportunityFormat;
+  location_text: string;
+  eligible_countries: string[];
+  is_worldwide: boolean;
+  funding_type: string;
+  amount_min: number | null;
+  amount_max: number | null;
+  currency: string | null;
+  deadline_at: string | null;
+  deadline_timezone: string | null;
+  is_rolling: boolean;
+  published_at: string | null;
+  is_verified: boolean;
+  is_sample: boolean;
+  category: CategoryRecord | null;
+  organisation: OrganisationSummary | null;
+  tags: TagRecord[];
+  labels: OpportunityLabels;
+}
+
+export interface OpportunityDetail extends OpportunitySummary {
+  description: string;
+  source_url: string;
+  apply_url: string;
+  eligibility_text: string;
+  benefits_text: string;
+  required_documents: string;
+  who_can_apply: string;
+  duration_text: string | null;
+  application_instructions: string | null;
+  last_checked_at: string | null;
+  updated_at: string;
+  verified_at: string | null;
+  verification_evidence: string | null;
+}
+
+export interface ExploreResponse {
+  items: OpportunitySummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  categories: CategoryRecord[];
+  tags: TagRecord[];
+  countries: string[];
+  fundingTypes: string[];
+}
+
+export interface HighlightsStats {
+  listingsCount: number;
+  categoriesCount: number;
+  countriesCount: number;
+  hasWorldwide: boolean;
+}
+
+export interface HighlightsResponse {
+  featured: OpportunitySummary[];
+  latest: OpportunitySummary[];
+  categories: CategoryRecord[];
+  stats?: HighlightsStats;
+}
+
+export interface SavedOpportunityItem {
+  saved_at: string;
+  opportunity: OpportunitySummary;
+}
+
+export interface DashboardResponse {
+  savedCount: number;
+  upcomingDeadlines: SavedOpportunityItem[];
+  recentlyViewed: OpportunitySummary[];
+  latest: OpportunitySummary[];
+}
+
+const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function computeOpportunityLabels(
+  input: {
+    deadline_at: string | null;
+    is_rolling: boolean;
+    published_at: string | null;
+  },
+  now = new Date()
+): OpportunityLabels {
+  const nowMs = now.getTime();
+  let isExpired = false;
+  let isClosingSoon = false;
+  let isRecentlyAdded = false;
+
+  if (!input.is_rolling && input.deadline_at) {
+    const deadlineMs = Date.parse(input.deadline_at);
+    if (!Number.isNaN(deadlineMs)) {
+      const diff = deadlineMs - nowMs;
+      if (diff < 0) {
+        isExpired = true;
+      } else if (diff <= FOURTEEN_DAYS_MS) {
+        isClosingSoon = true;
+      }
+    }
+  }
+
+  if (input.published_at) {
+    const pubMs = Date.parse(input.published_at);
+    if (!Number.isNaN(pubMs) && nowMs - pubMs >= 0 && nowMs - pubMs <= SEVEN_DAYS_MS) {
+      isRecentlyAdded = true;
+    }
+  }
+
+  return { isExpired, isClosingSoon, isRecentlyAdded };
+}
+
+export function formatFundingText(item: {
+  funding_type: string;
+  amount_min: number | null;
+  amount_max: number | null;
+  currency: string | null;
+}): string {
+  const typeLabel =
+    item.funding_type.charAt(0).toUpperCase() + item.funding_type.slice(1);
+
+  if (item.amount_min != null && item.amount_max != null && item.currency) {
+    if (item.amount_min === item.amount_max) {
+      return `${typeLabel} · ${item.currency} ${item.amount_min.toLocaleString('en-US')}`;
+    }
+    return `${typeLabel} · ${item.currency} ${item.amount_min.toLocaleString('en-US')}–${item.amount_max.toLocaleString('en-US')}`;
+  }
+  if (item.amount_max != null && item.currency) {
+    return `${typeLabel} · Up to ${item.currency} ${item.amount_max.toLocaleString('en-US')}`;
+  }
+  if (item.amount_min != null && item.currency) {
+    return `${typeLabel} · From ${item.currency} ${item.amount_min.toLocaleString('en-US')}`;
+  }
+  return typeLabel;
+}
+
+export function formatDeadlineText(item: {
+  deadline_at: string | null;
+  deadline_timezone: string | null;
+  is_rolling: boolean;
+}): string {
+  if (item.is_rolling) {
+    return 'Rolling deadline (open until filled)';
+  }
+  if (!item.deadline_at) {
+    return 'Not specified';
+  }
+  const date = new Date(item.deadline_at);
+  if (Number.isNaN(date.getTime())) {
+    return 'Not specified';
+  }
+  const formatted = new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: item.deadline_timezone || 'UTC',
+  }).format(date);
+  return item.deadline_timezone
+    ? `${formatted} (${item.deadline_timezone})`
+    : formatted;
+}
+
+export function formatShortDate(dateValue: string | null): string {
+  if (!dateValue) return 'Not available';
+  const date = new Date(dateValue);
+  if (Number.isNaN(date.getTime())) return 'Not available';
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+}
+
+export function formatLocationOrCountries(item: {
+  location_text: string;
+  eligible_countries: string[];
+  is_worldwide: boolean;
+}): string {
+  if (item.is_worldwide) {
+    return item.location_text || 'Worldwide';
+  }
+  if (item.location_text) {
+    return item.location_text;
+  }
+  if (item.eligible_countries.length > 0) {
+    return item.eligible_countries.join(', ');
+  }
+  return 'Location not specified';
+}
+
+export function formatFormatLabel(format: OpportunityFormat): string {
+  switch (format) {
+    case 'online':
+      return 'Online';
+    case 'physical':
+      return 'In person';
+    case 'hybrid':
+      return 'Hybrid (online & in person)';
+  }
+}
