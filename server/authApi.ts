@@ -223,6 +223,161 @@ export async function signUpWithConsent(
   };
 }
 
+export type LoginApiResult =
+  | {
+      ok: true;
+      data: {
+        session: { access_token: string; refresh_token: string };
+      };
+    }
+  | {
+      ok: false;
+      status: number;
+      code: string;
+      message: string;
+      needsVerification?: boolean;
+    };
+
+export async function loginWithPasswordServer(
+  req: Request
+): Promise<LoginApiResult> {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const email =
+    typeof body.email === 'string'
+      ? body.email.trim().toLowerCase().slice(0, 254)
+      : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+
+  if (!email || !password) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'MISSING_CREDENTIALS',
+      message: 'Please enter both your email address and password.',
+    };
+  }
+
+  const anon = createSupabaseAnonClient();
+  if (!anon) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'Sign-in is temporarily unavailable. Please try again shortly.',
+    };
+  }
+
+  const { data, error } = await anon.auth.signInWithPassword({
+    email,
+    password,
+  });
+
+  if (error) {
+    const msgLower = error.message.toLowerCase();
+    const needsVerif = msgLower.includes('email not confirmed');
+    const isRateLimited =
+      msgLower.includes('rate limit') ||
+      msgLower.includes('too many requests') ||
+      msgLower.includes('429');
+    return {
+      ok: false,
+      status: isRateLimited ? 429 : needsVerif ? 403 : 401,
+      code: isRateLimited
+        ? 'RATE_LIMITED'
+        : needsVerif
+          ? 'EMAIL_NOT_VERIFIED'
+          : 'INVALID_CREDENTIALS',
+      needsVerification: needsVerif,
+      message: toFriendlyAuthError(error),
+    };
+  }
+
+  if (!data.user?.email_confirmed_at || !data.session) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'EMAIL_NOT_VERIFIED',
+      needsVerification: true,
+      message:
+        'Please verify your email address using the link sent to your inbox before logging in.',
+    };
+  }
+
+  return {
+    ok: true,
+    data: {
+      session: {
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token,
+      },
+    },
+  };
+}
+
+export type PasswordResetApiResult =
+  | { ok: true; data: { sent: true } }
+  | { ok: false; status: number; code: string; message: string };
+
+export async function requestPasswordResetServer(
+  req: Request,
+  siteOrigin: string
+): Promise<PasswordResetApiResult> {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const email =
+    typeof body.email === 'string'
+      ? body.email.trim().toLowerCase().slice(0, 254)
+      : '';
+
+  if (!email) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'MISSING_EMAIL',
+      message: 'Please enter the email address for your account.',
+    };
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_EMAIL',
+      message: 'Please enter a valid email address.',
+    };
+  }
+
+  const anon = createSupabaseAnonClient();
+  if (!anon) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'Password reset is temporarily unavailable right now.',
+    };
+  }
+
+  const cleanOrigin = siteOrigin.replace(/\/+$/, '');
+  const { error } = await anon.auth.resetPasswordForEmail(email, {
+    redirectTo: `${cleanOrigin}/reset-password`,
+  });
+
+  if (error) {
+    const msgLower = error.message.toLowerCase();
+    const isRateLimited =
+      msgLower.includes('rate limit') ||
+      msgLower.includes('too many requests') ||
+      msgLower.includes('429');
+    return {
+      ok: false,
+      status: isRateLimited ? 429 : 400,
+      code: isRateLimited ? 'RATE_LIMITED' : 'PASSWORD_RESET_FAILED',
+      message: toFriendlyAuthError(error),
+    };
+  }
+
+  return { ok: true, data: { sent: true } };
+}
+
 export async function verifyAuthenticatedAccount(
   req: Request
 ): Promise<AuthCheckResult> {

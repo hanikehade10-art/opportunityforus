@@ -29,6 +29,10 @@ export function SaveButton({
   const justReacted =
     lastReaction?.opportunityId === opportunity.id ? lastReaction.action : null;
 
+  if (opportunity.labels.isExpired && !saved) {
+    return null;
+  }
+
   const handleClick = async () => {
     if (!user) {
       const target =

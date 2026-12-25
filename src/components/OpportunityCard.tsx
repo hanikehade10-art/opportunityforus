@@ -14,6 +14,7 @@ import {
 } from '../types/opportunity';
 import { OpportunityBadges } from './OpportunityBadges';
 import { SaveButton } from './SaveButton';
+import { ShareOpportunityButton } from './ShareOpportunityButton';
 
 interface OpportunityCardProps {
   opportunity: OpportunitySummary;
@@ -32,7 +33,7 @@ export function OpportunityCard({
 
   return (
     <article
-      className={`ofu-card-interactive ofu-card-enter flex flex-col justify-between rounded-[var(--radius-card)] border border-hairline bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(11,31,68,0.04)] space-y-4 ${className}`}
+      className={`ofu-card-interactive ofu-card-enter relative focus-within:z-20 flex flex-col justify-between rounded-[var(--radius-card)] border border-hairline bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(11,31,68,0.04)] space-y-4 ${className}`}
     >
       <div className="space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -126,6 +127,7 @@ export function OpportunityCard({
           nextPath={nextPath || href}
           variant="card"
         />
+        <ShareOpportunityButton opportunity={opportunity} variant="card" />
       </div>
     </article>
   );

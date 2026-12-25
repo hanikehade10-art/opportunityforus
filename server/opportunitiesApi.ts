@@ -7,6 +7,7 @@ import {
   ExploreResponse,
   HighlightsResponse,
   OpportunityDetail,
+  OpportunityStatus,
   OpportunitySummary,
   TagRecord,
   computeOpportunityLabels,
@@ -39,6 +40,7 @@ export interface RawOpportunityRow {
   last_checked_at: string | null;
   published_at: string | null;
   updated_at: string;
+  status?: OpportunityStatus;
   is_verified: boolean;
   verified_at: string | null;
   verification_evidence: string | null;
@@ -88,6 +90,7 @@ export const SUMMARY_SELECT_BASE = `
   deadline_timezone,
   is_rolling,
   published_at,
+  status,
   is_verified,
   is_sample,
   categories ( id, name, slug, description, sort_order ),
@@ -133,6 +136,7 @@ const DETAIL_SELECT_BASE = `
   last_checked_at,
   published_at,
   updated_at,
+  status,
   is_verified,
   verified_at,
   verification_evidence,
@@ -143,6 +147,121 @@ const DETAIL_SELECT_BASE = `
 `;
 
 const DETAIL_SELECT = `opens_at, ${DETAIL_SELECT_BASE}`;
+
+const AUTO_EXPIRY_SWEEP_INTERVAL_MS = 60_000;
+let lastExpirySweepAt = 0;
+let inFlightExpirySweep: Promise<number> | null = null;
+
+export function buildActiveDeadlineOrFilter(nowIso = new Date().toISOString()): string {
+  return `is_rolling.eq.true,deadline_at.is.null,deadline_at.gt.${nowIso}`;
+}
+
+export function isRowDeadlineExpired(
+  row: {
+    status?: string | null;
+    is_rolling: boolean;
+    deadline_at: string | null;
+  },
+  nowMs = Date.now()
+): boolean {
+  if (row.status === 'expired') return true;
+  if (row.is_rolling || !row.deadline_at) return false;
+  const parsed = Date.parse(row.deadline_at);
+  return !Number.isNaN(parsed) && parsed <= nowMs;
+}
+
+/**
+ * Keeps opportunity status and System moderation_log entries up-to-date
+ * even when free hosting has been asleep or pg_cron has not run yet.
+ * Throttled so frequent directory requests stay fast.
+ */
+export async function expireOverdueOpportunitiesIfNeeded(
+  force = false
+): Promise<number> {
+  const now = Date.now();
+  if (!force && now - lastExpirySweepAt < AUTO_EXPIRY_SWEEP_INTERVAL_MS) {
+    return 0;
+  }
+  if (inFlightExpirySweep) {
+    return inFlightExpirySweep;
+  }
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) {
+    return 0;
+  }
+
+  inFlightExpirySweep = (async () => {
+    try {
+      const rpcRes = await admin.rpc('expire_past_deadline_opportunities');
+      if (!rpcRes.error) {
+        lastExpirySweepAt = Date.now();
+        return typeof rpcRes.data === 'number' ? rpcRes.data : 0;
+      }
+
+      // Fallback when migration 012 has not been executed yet in Supabase
+      const nowIso = new Date().toISOString();
+      const { data: expiredRows, error: updateErr } = await admin
+        .from('opportunities')
+        .update({ status: 'expired' })
+        .eq('status', 'published')
+        .eq('is_rolling', false)
+        .not('deadline_at', 'is', null)
+        .lte('deadline_at', nowIso)
+        .select('id, title, slug, deadline_at, organisations ( name )');
+
+      if (updateErr) {
+        return 0;
+      }
+
+      const rows = (expiredRows ?? []) as Array<{
+        id: string;
+        title: string;
+        slug: string;
+        deadline_at: string | null;
+        organisations?: { name: string } | { name: string }[] | null;
+      }>;
+
+      for (const row of rows) {
+        const orgObj = Array.isArray(row.organisations)
+          ? row.organisations[0]
+          : row.organisations;
+        const orgName = orgObj?.name?.trim() || 'Unknown organisation';
+        const baseLog = {
+          actor_id: null,
+          action: 'auto_expired',
+          target_type: 'opportunity',
+          target_id: row.id,
+          reason: `Deadline passed automatically for “${row.title}”`,
+        };
+        const { error: logErr } = await admin.from('moderation_log').insert({
+          ...baseLog,
+          metadata: {
+            title: row.title,
+            slug: row.slug,
+            organisation: orgName,
+            status: 'expired',
+            previous_status: 'published',
+            deadline_at: row.deadline_at,
+            auto_expired: true,
+          },
+        });
+        if (logErr) {
+          await admin.from('moderation_log').insert(baseLog);
+        }
+      }
+
+      lastExpirySweepAt = Date.now();
+      return rows.length;
+    } catch {
+      return 0;
+    } finally {
+      inFlightExpirySweep = null;
+    }
+  })();
+
+  return inFlightExpirySweep;
+}
 
 function firstOrNull<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null;
@@ -182,6 +301,7 @@ export function mapSummary(row: RawOpportunityRow): OpportunitySummary {
     deadline_timezone: row.deadline_timezone,
     is_rolling: row.is_rolling,
     published_at: row.published_at,
+    status: row.status,
     is_verified: row.is_verified,
     is_sample: row.is_sample,
     category,
@@ -196,6 +316,7 @@ export function mapSummary(row: RawOpportunityRow): OpportunitySummary {
       : null,
     tags: mapTags(row.opportunity_tags),
     labels: computeOpportunityLabels({
+      status: row.status,
       opens_at: row.opens_at ?? null,
       deadline_at: row.deadline_at,
       is_rolling: row.is_rolling,
@@ -276,82 +397,17 @@ export interface ExploreQueryParams {
   pageSize?: number;
 }
 
-export async function queryExploreOpportunities(
+export interface ExploreFilterableEntry {
+  summaryItem: OpportunitySummary;
+  description?: string;
+  eligibility_text?: string;
+  who_can_apply?: string;
+}
+
+export function filterAndSortExploreEntries(
+  entries: ExploreFilterableEntry[],
   params: ExploreQueryParams
-): Promise<ExploreResponse> {
-  const anon = createSupabaseAnonClient();
-  if (!anon) {
-    throw new Error('DIRECTORY_UNAVAILABLE');
-  }
-
-  const page = Math.max(1, Number.isFinite(params.page) ? Number(params.page) : 1);
-  const pageSize = Math.min(
-    20,
-    Math.max(1, Number.isFinite(params.pageSize) ? Number(params.pageSize) : 6)
-  );
-
-  // Fetch active categories, tags, and published opportunities via RLS-enforced anon client
-  const [catsRes, tagsRes, oppsRes] = await Promise.all([
-    anon
-      .from('categories')
-      .select('id, name, slug, description, sort_order')
-      .eq('is_active', true)
-      .order('sort_order', { ascending: true }),
-    anon
-      .from('tags')
-      .select('id, name, slug, tag_type')
-      .order('name', { ascending: true }),
-    anon
-      .from('opportunities')
-      .select(
-        `${SUMMARY_SELECT}, description, eligibility_text, who_can_apply`
-      )
-      .eq('status', 'published')
-      .order('published_at', { ascending: false }),
-  ]);
-
-  let oppsData: unknown = oppsRes.data;
-  let oppsError = oppsRes.error;
-  if (isMissingOpensAtError(oppsError)) {
-    const fallback = await anon
-      .from('opportunities')
-      .select(
-        `${SUMMARY_SELECT_BASE}, description, eligibility_text, who_can_apply`
-      )
-      .eq('status', 'published')
-      .order('published_at', { ascending: false });
-    oppsData = fallback.data;
-    oppsError = fallback.error;
-  }
-
-  if (catsRes.error || tagsRes.error || oppsError) {
-    throw new Error('DIRECTORY_QUERY_FAILED');
-  }
-
-  const categories = (catsRes.data ?? []) as CategoryRecord[];
-  const tags = (tagsRes.data ?? []) as TagRecord[];
-  const rawRows = (oppsData ?? []) as unknown as RawOpportunityRow[];
-
-  const mappedWithText = rawRows.map((row) => ({
-    summaryItem: mapSummary(row),
-    description: row.description,
-    eligibility_text: row.eligibility_text,
-    who_can_apply: row.who_can_apply,
-  }));
-
-  // Collect available facets from published listings
-  const countrySet = new Set<string>();
-  const fundingSet = new Set<string>();
-  for (const entry of mappedWithText) {
-    for (const c of entry.summaryItem.eligible_countries) {
-      if (c) countrySet.add(c);
-    }
-    if (entry.summaryItem.funding_type) {
-      fundingSet.add(entry.summaryItem.funding_type);
-    }
-  }
-
-  // Apply search + filters
+): OpportunitySummary[] {
   const q = (params.q ?? '').trim();
   const categorySlug = (params.category ?? '').trim().toLowerCase();
   const tagSlug = (params.tag ?? '').trim().toLowerCase();
@@ -362,8 +418,15 @@ export async function queryExploreOpportunities(
   const deadline = (params.deadline ?? '').trim().toLowerCase();
   const sort = (params.sort ?? 'newest').trim().toLowerCase();
 
-  let filtered = mappedWithText
+  let filtered = entries
     .filter(({ summaryItem, description, eligibility_text, who_can_apply }) => {
+      // Explore shows expired listings ONLY when a person explicitly asks for them
+      if (deadline === 'expired') {
+        if (!summaryItem.labels.isExpired) return false;
+      } else if (summaryItem.labels.isExpired) {
+        return false;
+      }
+
       if (q && !matchesSearch({ ...summaryItem, description, eligibility_text, who_can_apply }, q)) {
         return false;
       }
@@ -392,7 +455,7 @@ export async function queryExploreOpportunities(
       if (funding && summaryItem.funding_type.toLowerCase() !== funding) {
         return false;
       }
-      if (deadline) {
+      if (deadline && deadline !== 'expired') {
         if (deadline === 'opens_soon' && !summaryItem.labels.isOpensSoon) {
           return false;
         }
@@ -402,13 +465,7 @@ export async function queryExploreOpportunities(
         if (deadline === 'rolling' && !summaryItem.is_rolling) {
           return false;
         }
-        if (
-          deadline === 'open' &&
-          (summaryItem.labels.isExpired || summaryItem.labels.isOpensSoon)
-        ) {
-          return false;
-        }
-        if (deadline === 'expired' && !summaryItem.labels.isExpired) {
+        if (deadline === 'open' && summaryItem.labels.isOpensSoon) {
           return false;
         }
       }
@@ -456,6 +513,95 @@ export async function queryExploreOpportunities(
     });
   }
 
+  return filtered;
+}
+
+export async function queryExploreOpportunities(
+  params: ExploreQueryParams
+): Promise<ExploreResponse> {
+  const anon = createSupabaseAnonClient();
+  if (!anon) {
+    throw new Error('DIRECTORY_UNAVAILABLE');
+  }
+
+  await expireOverdueOpportunitiesIfNeeded();
+
+  const page = Math.max(1, Number.isFinite(params.page) ? Number(params.page) : 1);
+  const pageSize = Math.min(
+    20,
+    Math.max(1, Number.isFinite(params.pageSize) ? Number(params.pageSize) : 6)
+  );
+  const wantsExpired = (params.deadline ?? '').trim().toLowerCase() === 'expired';
+  const statusesToQuery: OpportunityStatus[] = wantsExpired
+    ? ['published', 'expired']
+    : ['published'];
+
+  // Fetch active categories, tags, and opportunities via RLS-enforced anon client
+  const [catsRes, tagsRes, oppsRes] = await Promise.all([
+    anon
+      .from('categories')
+      .select('id, name, slug, description, sort_order')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true }),
+    anon
+      .from('tags')
+      .select('id, name, slug, tag_type')
+      .order('name', { ascending: true }),
+    anon
+      .from('opportunities')
+      .select(
+        `${SUMMARY_SELECT}, description, eligibility_text, who_can_apply`
+      )
+      .in('status', statusesToQuery)
+      .order('published_at', { ascending: false }),
+  ]);
+
+  let oppsData: unknown = oppsRes.data;
+  let oppsError = oppsRes.error;
+  if (isMissingOpensAtError(oppsError)) {
+    const fallback = await anon
+      .from('opportunities')
+      .select(
+        `${SUMMARY_SELECT_BASE}, description, eligibility_text, who_can_apply`
+      )
+      .in('status', statusesToQuery)
+      .order('published_at', { ascending: false });
+    oppsData = fallback.data;
+    oppsError = fallback.error;
+  }
+
+  if (catsRes.error || tagsRes.error || oppsError) {
+    throw new Error('DIRECTORY_QUERY_FAILED');
+  }
+
+  const categories = (catsRes.data ?? []) as CategoryRecord[];
+  const tags = (tagsRes.data ?? []) as TagRecord[];
+  const rawRows = (oppsData ?? []) as unknown as RawOpportunityRow[];
+
+  const mappedWithText: ExploreFilterableEntry[] = rawRows.map((row) => ({
+    summaryItem: mapSummary(row),
+    description: row.description,
+    eligibility_text: row.eligibility_text,
+    who_can_apply: row.who_can_apply,
+  }));
+
+  // Collect facets from the visibility pool (exclude expired unless explicitly viewing expired)
+  const facetPool = mappedWithText.filter((entry) =>
+    wantsExpired ? entry.summaryItem.labels.isExpired : !entry.summaryItem.labels.isExpired
+  );
+  const countrySet = new Set<string>();
+  const fundingSet = new Set<string>();
+  for (const entry of facetPool) {
+    for (const c of entry.summaryItem.eligible_countries) {
+      if (c) countrySet.add(c);
+    }
+    if (entry.summaryItem.funding_type) {
+      fundingSet.add(entry.summaryItem.funding_type);
+    }
+  }
+
+  const filtered = filterAndSortExploreEntries(mappedWithText, params);
+
   const total = filtered.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -481,6 +627,11 @@ export async function queryHomepageHighlights(): Promise<HighlightsResponse> {
     throw new Error('DIRECTORY_UNAVAILABLE');
   }
 
+  await expireOverdueOpportunitiesIfNeeded();
+
+  const nowMs = Date.now();
+  const activeFilter = buildActiveDeadlineOrFilter(new Date(nowMs).toISOString());
+
   const [catsRes, oppsRes, statsRes] = await Promise.all([
     anon
       .from('categories')
@@ -491,11 +642,12 @@ export async function queryHomepageHighlights(): Promise<HighlightsResponse> {
       .from('opportunities')
       .select(SUMMARY_SELECT)
       .eq('status', 'published')
+      .or(activeFilter)
       .order('published_at', { ascending: false })
-      .limit(12),
+      .limit(16),
     anon
       .from('opportunities')
-      .select('eligible_countries, is_worldwide')
+      .select('eligible_countries, is_worldwide, is_rolling, deadline_at, status')
       .eq('status', 'published'),
   ]);
 
@@ -506,8 +658,9 @@ export async function queryHomepageHighlights(): Promise<HighlightsResponse> {
       .from('opportunities')
       .select(SUMMARY_SELECT_BASE)
       .eq('status', 'published')
+      .or(activeFilter)
       .order('published_at', { ascending: false })
-      .limit(12);
+      .limit(16);
     oppsData = fallback.data;
     oppsError = fallback.error;
   }
@@ -516,9 +669,9 @@ export async function queryHomepageHighlights(): Promise<HighlightsResponse> {
     throw new Error('DIRECTORY_QUERY_FAILED');
   }
 
-  const all = ((oppsData ?? []) as unknown as RawOpportunityRow[]).map(
-    mapSummary
-  );
+  const all = ((oppsData ?? []) as unknown as RawOpportunityRow[])
+    .map(mapSummary)
+    .filter((item) => !item.labels.isExpired);
   const latest = all.slice(0, 3);
 
   // Pick 3 featured records across diverse categories so artisans/farmers/competitions/creatives stand out
@@ -542,10 +695,16 @@ export async function queryHomepageHighlights(): Promise<HighlightsResponse> {
   }
 
   const categories = (catsRes.data ?? []) as CategoryRecord[];
-  const statsRows = (statsRes.data ?? []) as Array<{
-    eligible_countries: string[] | null;
-    is_worldwide: boolean;
-  }>;
+  const statsRows = (
+    (statsRes.data ?? []) as Array<{
+      eligible_countries: string[] | null;
+      is_worldwide: boolean;
+      is_rolling: boolean;
+      deadline_at: string | null;
+      status?: string | null;
+    }>
+  ).filter((row) => !isRowDeadlineExpired(row, nowMs));
+
   const distinctCountries = new Set<string>();
   let hasWorldwide = false;
   for (const row of statsRows) {
@@ -580,11 +739,13 @@ export async function queryOpportunityBySlug(
   const cleanSlug = slug.trim();
   if (!cleanSlug) return null;
 
+  await expireOverdueOpportunitiesIfNeeded();
+
   const initial = await anon
     .from('opportunities')
     .select(DETAIL_SELECT)
     .eq('slug', cleanSlug)
-    .eq('status', 'published')
+    .in('status', ['published', 'expired'])
     .maybeSingle();
 
   let rawData: unknown = initial.data;
@@ -594,7 +755,7 @@ export async function queryOpportunityBySlug(
       .from('opportunities')
       .select(DETAIL_SELECT_BASE)
       .eq('slug', cleanSlug)
-      .eq('status', 'published')
+      .in('status', ['published', 'expired'])
       .maybeSingle();
     rawData = fallback.data;
     queryError = fallback.error;
@@ -617,11 +778,17 @@ export async function queryPublishedSlugsForSitemap(): Promise<
   const anon = createSupabaseAnonClient();
   if (!anon) return [];
 
+  await expireOverdueOpportunitiesIfNeeded();
+
+  const nowMs = Date.now();
+  const activeFilter = buildActiveDeadlineOrFilter(new Date(nowMs).toISOString());
+
   const initial = await anon
     .from('opportunities')
-    .select('slug, updated_at, opens_at')
+    .select('slug, updated_at, opens_at, is_rolling, deadline_at, status')
     .eq('status', 'published')
     .eq('is_sample', false)
+    .or(activeFilter)
     .order('published_at', { ascending: false });
 
   let rawData: unknown = initial.data;
@@ -629,17 +796,28 @@ export async function queryPublishedSlugsForSitemap(): Promise<
   if (isMissingOpensAtError(queryError)) {
     const fallback = await anon
       .from('opportunities')
-      .select('slug, updated_at')
+      .select('slug, updated_at, is_rolling, deadline_at, status')
       .eq('status', 'published')
       .eq('is_sample', false)
+      .or(activeFilter)
       .order('published_at', { ascending: false });
     rawData = fallback.data;
     queryError = fallback.error;
   }
 
   if (queryError || !rawData) return [];
-  return (rawData as { slug: string; updated_at: string; opens_at?: string | null }[]).map(
-    (row) => {
+  return (
+    rawData as {
+      slug: string;
+      updated_at: string;
+      opens_at?: string | null;
+      is_rolling: boolean;
+      deadline_at: string | null;
+      status?: string | null;
+    }[]
+  )
+    .filter((row) => !isRowDeadlineExpired(row, nowMs))
+    .map((row) => {
       const entry: { slug: string; updated_at: string; opens_at?: string } = {
         slug: row.slug,
         updated_at: row.updated_at,
@@ -648,8 +826,7 @@ export async function queryPublishedSlugsForSitemap(): Promise<
         entry.opens_at = row.opens_at;
       }
       return entry;
-    }
-  );
+    });
 }
 
 const ALLOWED_REPORT_REASONS = new Set([
@@ -680,12 +857,12 @@ export async function submitOpportunityReport(input: {
     throw new Error('DIRECTORY_UNAVAILABLE');
   }
 
-  // Confirm the opportunity exists and is published before recording report
+  // Confirm the opportunity exists and is publicly viewable before recording report
   const { data: opp, error: checkErr } = await anon
     .from('opportunities')
     .select('id')
     .eq('id', oppId)
-    .eq('status', 'published')
+    .in('status', ['published', 'expired'])
     .maybeSingle();
 
   if (checkErr || !opp) {

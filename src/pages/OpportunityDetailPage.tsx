@@ -1,9 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import {
-  Check,
   ExternalLink,
   Flag,
-  Share2,
   ShieldCheck,
 } from 'lucide-react';
 import {
@@ -20,6 +18,8 @@ import {
 import { OpportunityBadges } from '../components/OpportunityBadges';
 import { BackButton } from '../components/BackButton';
 import { SaveButton } from '../components/SaveButton';
+import { ShareOpportunityButton } from '../components/ShareOpportunityButton';
+import { TurnstileWidget } from '../components/TurnstileWidget';
 import { OpportunityDetailSkeleton } from '../components/Skeletons';
 import { FormattedText } from '../components/FormattedText';
 import { useAuth } from '../context/AuthContext';
@@ -48,13 +48,15 @@ export function OpportunityDetailPage({
     action: 'saved' | 'removed' | 'error';
     message: string;
   } | null>(null);
-  const [shareStatus, setShareStatus] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('inaccurate');
   const [reportDetails, setReportDetails] = useState('');
   const [reportSubmitting, setReportSubmitting] = useState(false);
   const [reportResult, setReportResult] = useState<string | null>(null);
   const [reportError, setReportError] = useState<string | null>(null);
+  const [reportTurnstileEnabled, setReportTurnstileEnabled] = useState(false);
+  const [reportTurnstileToken, setReportTurnstileToken] = useState('');
+  const [reportTurnstileResetKey, setReportTurnstileResetKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,36 +104,18 @@ export function OpportunityDetailPage({
     }
   }, [isVerified, opportunity?.slug, user?.id]);
 
-  const handleShare = async () => {
-    if (!opportunity) return;
-    const url = `${window.location.origin}/opportunities/${opportunity.slug}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: opportunity.title,
-          text: opportunity.summary,
-          url,
-        });
-        setShareStatus('Shared');
-        return;
-      }
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-        setShareStatus('Link copied');
-        setTimeout(() => setShareStatus(null), 2500);
-      }
-    } catch {
-      setShareStatus('Share cancelled');
-      setTimeout(() => setShareStatus(null), 2000);
-    }
-  };
-
   const handleReportSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!opportunity) return;
-    setReportSubmitting(true);
     setReportError(null);
     setReportResult(null);
+
+    if (reportTurnstileEnabled && !reportTurnstileToken) {
+      setReportError('Please complete the quick human check before submitting your report.');
+      return;
+    }
+
+    setReportSubmitting(true);
 
     try {
       const res = await fetch('/api/reports', {
@@ -141,6 +125,7 @@ export function OpportunityDetailPage({
           opportunityId: opportunity.id,
           reason: reportReason,
           details: reportDetails,
+          turnstileToken: reportTurnstileToken,
         }),
       });
       const json = (await res.json()) as { message?: string; error?: string };
@@ -152,8 +137,10 @@ export function OpportunityDetailPage({
         );
         setReportDetails('');
       }
+      setReportTurnstileResetKey((n) => n + 1);
     } catch {
       setReportError('Could not submit your report right now.');
+      setReportTurnstileResetKey((n) => n + 1);
     } finally {
       setReportSubmitting(false);
     }
@@ -290,9 +277,11 @@ export function OpportunityDetailPage({
             className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
           >
             <span>
-              {isNotOpenYet
-                ? `Opens on ${opensDateOnly}`
-                : 'Apply on the official site'}
+              {opportunity.labels.isExpired
+                ? 'View official site (closed)'
+                : isNotOpenYet
+                  ? `Opens on ${opensDateOnly}`
+                  : 'Apply on the official site'}
             </span>
             <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
           </a>
@@ -305,18 +294,7 @@ export function OpportunityDetailPage({
             onStatusChange={(status) => setSaveFeedback(status)}
           />
 
-          <button
-            type="button"
-            onClick={handleShare}
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-sm font-semibold text-primary hover:border-primary/40 cursor-pointer"
-          >
-            {shareStatus ? (
-              <Check className="h-4 w-4 shrink-0 text-verified" aria-hidden="true" />
-            ) : (
-              <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            )}
-            <span>{shareStatus || 'Share'}</span>
-          </button>
+          <ShareOpportunityButton opportunity={opportunity} variant="detail" />
 
           <button
             type="button"
@@ -354,6 +332,16 @@ export function OpportunityDetailPage({
               </a>
             )}
           </div>
+        )}
+
+        {opportunity.labels.isExpired && (
+          <p
+            role="note"
+            className="rounded-[var(--radius-control)] border border-hairline bg-canvas px-3.5 py-2.5 text-xs font-semibold text-primary"
+          >
+            This opportunity has expired. Its application deadline has passed, though
+            these details remain available for reference.
+          </p>
         )}
 
         {isNotOpenYet && (
@@ -432,8 +420,17 @@ export function OpportunityDetailPage({
               />
             </div>
 
+            <TurnstileWidget
+              resetKey={reportTurnstileResetKey}
+              onTokenChange={setReportTurnstileToken}
+              onEnabledChange={setReportTurnstileEnabled}
+            />
+
             {reportError && (
-              <p role="alert" className="text-sm font-medium text-ink">
+              <p
+                role="alert"
+                className="rounded-[var(--radius-control)] border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-900"
+              >
                 {reportError}
               </p>
             )}

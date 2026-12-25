@@ -509,13 +509,16 @@ export function ExplorePage({
                 onChange={(e) => applyFilterPatch({ deadline: e.target.value })}
                 className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink"
               >
-                <option value="">All deadlines</option>
+                <option value="">All active deadlines</option>
                 <option value="opens_soon">Opens soon</option>
                 <option value="open">Currently open</option>
                 <option value="closing_soon">Closing soon (within 14 days)</option>
                 <option value="rolling">Rolling deadline</option>
-                <option value="expired">Expired</option>
+                <option value="expired">Expired listings only</option>
               </select>
+              <p className="text-[11px] leading-relaxed text-ink-muted">
+                Expired listings are hidden unless you choose “Expired listings only”.
+              </p>
             </div>
           </div>
         </aside>
@@ -543,11 +546,14 @@ export function ExplorePage({
           ) : !data || data.items.length === 0 ? (
             <div className="ofu-fade-in rounded-[var(--radius-card)] border border-hairline bg-card p-8 space-y-4">
               <h2 className="text-xl font-semibold text-primary">
-                No matching opportunities found
+                {filters.deadline === 'expired'
+                  ? 'No expired opportunities found'
+                  : 'No matching opportunities found'}
               </h2>
               <p className="text-sm leading-relaxed text-ink-muted">
-                Try clearing one or more filters or using a broader search term
-                such as “grant”, “training”, “farming”, or “hackathon”.
+                {filters.deadline === 'expired'
+                  ? 'There are no expired opportunities matching your current filters.'
+                  : 'Try clearing one or more filters or using a broader search term such as “grant”, “training”, “farming”, or “hackathon”.'}
               </p>
               {hasActiveFilters && (
                 <button
@@ -559,7 +565,7 @@ export function ExplorePage({
                   }}
                   className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
                 >
-                  Show all published opportunities
+                  Show all active opportunities
                 </button>
               )}
             </div>
@@ -576,7 +582,9 @@ export function ExplorePage({
                   <strong className="font-semibold text-primary">
                     {data.total}
                   </strong>{' '}
-                  published opportunities
+                  {filters.deadline === 'expired'
+                    ? 'expired opportunities'
+                    : 'active opportunities'}
                 </p>
                 <p className="text-xs tabular-nums">
                   {updating ? 'Updating...' : `Page ${data.page} of ${data.totalPages}`}

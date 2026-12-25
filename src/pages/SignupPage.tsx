@@ -6,6 +6,7 @@ import { SocialAuthButtons } from '../components/SocialAuthButtons';
 import { useAuth } from '../context/AuthContext';
 import { CATEGORIES } from '../data/homepageContent';
 import { ALL_COUNTRIES, PRIORITY_COUNTRIES } from '../data/countries';
+import { TurnstileWidget } from '../components/TurnstileWidget';
 
 interface SignupPageProps {
   hasPreviousPage: boolean;
@@ -30,6 +31,9 @@ export function SignupPage({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isDuplicate, setIsDuplicate] = useState(false);
+  const [turnstileEnabled, setTurnstileEnabled] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   const remainingCountries = ALL_COUNTRIES.filter(
     (c) => !PRIORITY_COUNTRIES.includes(c)
@@ -47,15 +51,21 @@ export function SignupPage({
       return;
     }
 
+    if (turnstileEnabled && !turnstileToken) {
+      setErrorMsg('Please complete the quick human check before creating an account.');
+      return;
+    }
+
     setSubmitting(true);
 
     const res = await signUp({
       fullName,
       email,
-      password,
+      password: password,
       country,
       interest,
       acceptedTerms,
+      turnstileToken,
     });
 
     setSubmitting(false);
@@ -63,6 +73,7 @@ export function SignupPage({
     if (!res.ok) {
       setErrorMsg(res.error || 'Could not create your account right now.');
       setIsDuplicate(Boolean(res.duplicateAccount));
+      setTurnstileResetKey((n) => n + 1);
       return;
     }
 
@@ -346,6 +357,12 @@ export function SignupPage({
                 </span>
               </label>
             </div>
+
+            <TurnstileWidget
+              resetKey={turnstileResetKey}
+              onTokenChange={setTurnstileToken}
+              onEnabledChange={setTurnstileEnabled}
+            />
 
             <button
               type="submit"

@@ -39,21 +39,12 @@ export function ContactPage({
   const [topic, setTopic] = useState(TOPICS[0].value);
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [preparedMailto, setPreparedMailto] = useState<string | null>(null);
+  const [preparedText, setPreparedText] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
-  const buildMessageText = () => {
-    const lines = [
-      `Topic: ${topic}`,
-      `Name: ${name.trim()}`,
-      `Reply email: ${email.trim()}`,
-      '',
-      message.trim(),
-    ];
-    return lines.join('\n');
-  };
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const cleanName = name.trim();
     const cleanEmail = email.trim();
@@ -73,17 +64,46 @@ export function ContactPage({
     }
 
     setError(null);
-    const subject = `[OpportunityForUs] ${topic} — ${cleanName}`;
-    const body = buildMessageText();
-    const href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
-      subject
-    )}&body=${encodeURIComponent(body)}`;
-    setPreparedMailto(href);
+    setSubmitting(true);
+
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: cleanName,
+          email: cleanEmail,
+          topic,
+          message: cleanMessage,
+        }),
+      });
+
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        mailtoUrl?: string;
+        formattedMessage?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !json.mailtoUrl || !json.mailtoUrl.startsWith('mailto:')) {
+        setError(
+          json.error || 'Could not prepare your message right now. Please try again.'
+        );
+        return;
+      }
+
+      setPreparedMailto(json.mailtoUrl);
+      setPreparedText(json.formattedMessage ?? cleanMessage);
+    } catch {
+      setError('Could not connect right now. Please try again in a moment.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleCopyMessage = async () => {
     try {
-      await navigator.clipboard.writeText(buildMessageText());
+      await navigator.clipboard.writeText(preparedText);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2400);
     } catch {
@@ -248,10 +268,11 @@ export function ContactPage({
 
             <button
               type="submit"
-              className="ofu-btn-interactive inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover sm:w-auto cursor-pointer"
+              disabled={submitting}
+              className="ofu-btn-interactive inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-50 sm:w-auto cursor-pointer"
             >
               <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Prepare email</span>
+              <span>{submitting ? 'Preparing...' : 'Prepare email'}</span>
             </button>
           </form>
 

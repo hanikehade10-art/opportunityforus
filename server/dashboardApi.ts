@@ -8,7 +8,10 @@ import {
   RawOpportunityRow,
   SUMMARY_SELECT,
   SUMMARY_SELECT_BASE,
+  buildActiveDeadlineOrFilter,
+  expireOverdueOpportunitiesIfNeeded,
   isMissingOpensAtError,
+  isRowDeadlineExpired,
   mapSummary,
 } from './opportunitiesApi';
 import {
@@ -270,7 +273,9 @@ export async function saveOpportunity(
     };
   }
 
-  // Confirm opportunity is published before inserting
+  await expireOverdueOpportunitiesIfNeeded();
+
+  // Confirm opportunity is published and not expired before inserting
   const { data: oppRow, error: oppErr } = await userClient
     .from('opportunities')
     .select(SUMMARY_SELECT)
@@ -284,6 +289,16 @@ export async function saveOpportunity(
       status: 404,
       code: 'OPPORTUNITY_NOT_FOUND',
       message: 'This opportunity could not be found or is no longer published.',
+    };
+  }
+
+  const typedOpp = oppRow as unknown as RawOpportunityRow;
+  if (isRowDeadlineExpired(typedOpp)) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'OPPORTUNITY_EXPIRED',
+      message: 'This opportunity has expired and can no longer be saved.',
     };
   }
 
@@ -494,11 +509,16 @@ export async function getDashboardSummary(
     )
   ).slice(0, 6);
 
+  await expireOverdueOpportunitiesIfNeeded();
+
+  const activeFilter = buildActiveDeadlineOrFilter();
+
   const fetchPublished = async () => {
     const withOpens = await anon
       .from('opportunities')
       .select(`${SUMMARY_SELECT}, who_can_apply`)
       .eq('status', 'published')
+      .or(activeFilter)
       .order('published_at', { ascending: false })
       .limit(120);
 
@@ -507,6 +527,7 @@ export async function getDashboardSummary(
         .from('opportunities')
         .select(`${SUMMARY_SELECT_BASE}, who_can_apply`)
         .eq('status', 'published')
+        .or(activeFilter)
         .order('published_at', { ascending: false })
         .limit(120);
     }
@@ -521,6 +542,7 @@ export async function getDashboardSummary(
       .from('opportunities')
       .select(SUMMARY_SELECT)
       .eq('status', 'published')
+      .or(activeFilter)
       .in('slug', recentSlugs);
 
     if (withOpens.error && isMissingOpensAtError(withOpens.error)) {
@@ -528,6 +550,7 @@ export async function getDashboardSummary(
         .from('opportunities')
         .select(SUMMARY_SELECT_BASE)
         .eq('status', 'published')
+        .or(activeFilter)
         .in('slug', recentSlugs);
     }
     return withOpens;
@@ -620,14 +643,16 @@ export async function getDashboardSummary(
     })
     .slice(0, 5);
 
-  const latest = mappedPublished.slice(0, 4).map((entry) => entry.summary);
+  const latest = activeItems.slice(0, 4).map((entry) => entry.summary);
 
   let recentlyViewed: OpportunitySummary[] = [];
   if (!recentRes.error && Array.isArray(recentRes.data) && recentSlugs.length > 0) {
     const bySlug = new Map<string, OpportunitySummary>();
     for (const raw of recentRes.data as unknown as RawOpportunityRow[]) {
       const mapped = mapSummary(raw);
-      bySlug.set(mapped.slug, mapped);
+      if (!mapped.labels.isExpired) {
+        bySlug.set(mapped.slug, mapped);
+      }
     }
     recentlyViewed = recentSlugs
       .map((s) => bySlug.get(s))
@@ -656,7 +681,7 @@ export async function getDashboardSummary(
       recentlyViewed,
       latest,
       categories,
-      totalPublishedCount: mappedPublished.length,
+      totalPublishedCount: activeItems.length,
     },
   };
 }

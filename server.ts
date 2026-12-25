@@ -8,6 +8,8 @@ import {
   getSupabaseServerConfigStatus,
 } from './server/supabaseAdmin';
 import {
+  buildActiveDeadlineOrFilter,
+  expireOverdueOpportunitiesIfNeeded,
   queryExploreOpportunities,
   queryHomepageHighlights,
   queryOpportunityBySlug,
@@ -15,9 +17,24 @@ import {
   submitOpportunityReport,
 } from './server/opportunitiesApi';
 import {
+  loginWithPasswordServer,
+  requestPasswordResetServer,
   signUpWithConsent,
   verifyAuthenticatedAccount,
 } from './server/authApi';
+import { prepareContactSubmission } from './server/contactApi';
+import {
+  enforceRouteRateLimit,
+  getClientIp,
+  getTurnstileSiteKey,
+  isTurnstileEnabled,
+  resetRouteRateLimit,
+  verifyTurnstileToken,
+} from './server/spamProtection';
+import {
+  deleteMyAccount,
+  exportMyAccountData,
+} from './server/accountApi';
 import {
   getDashboardSummary,
   getExternalAuthProviders,
@@ -227,11 +244,26 @@ function injectPageSeo(
     title: string;
     description: string;
     canonicalUrl: string;
+    imageUrl?: string;
+    imageAlt?: string;
   }
 ): string {
   const safeTitle = escapeHtmlAttr(meta.title);
   const safeDesc = escapeHtmlAttr(meta.description);
   const safeUrl = escapeHtmlAttr(meta.canonicalUrl);
+  const fallbackOrigin = (() => {
+    try {
+      return new URL(meta.canonicalUrl).origin;
+    } catch {
+      return 'https://opportunityforus.tech';
+    }
+  })();
+  const safeImageUrl = escapeHtmlAttr(
+    meta.imageUrl || `${fallbackOrigin}/og-share.png`
+  );
+  const safeImageAlt = escapeHtmlAttr(
+    meta.imageAlt || 'OpportunityForUs (OFU) — Opportunities Without Limits.'
+  );
 
   let updated = html
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
@@ -248,20 +280,46 @@ function injectPageSeo(
       `<meta property="og:description" content="${safeDesc}" />`
     );
 
-  // Inject canonical & og:url right before </head> while preserving noindex
-  const extraHeadTags = `    <link rel="canonical" href="${safeUrl}" />\n    <meta property="og:url" content="${safeUrl}" />\n  </head>`;
+  // Inject canonical, OpenGraph image/url, and Twitter share tags cleanly before </head>
+  const extraHeadTags = [
+    `    <link rel="canonical" href="${safeUrl}" />`,
+    `    <meta property="og:site_name" content="OpportunityForUs (OFU)" />`,
+    `    <meta property="og:url" content="${safeUrl}" />`,
+    `    <meta property="og:image" content="${safeImageUrl}" />`,
+    `    <meta property="og:image:type" content="image/png" />`,
+    `    <meta property="og:image:width" content="1200" />`,
+    `    <meta property="og:image:height" content="630" />`,
+    `    <meta property="og:image:alt" content="${safeImageAlt}" />`,
+    `    <meta name="twitter:title" content="${safeTitle}" />`,
+    `    <meta name="twitter:description" content="${safeDesc}" />`,
+    `    <meta name="twitter:image" content="${safeImageUrl}" />`,
+    `    <meta name="twitter:image:alt" content="${safeImageAlt}" />`,
+    `  </head>`,
+  ].join('\n');
+
   updated = updated.replace(/<\/head>/i, extraHeadTags);
   return updated;
 }
 
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '1mb' }));
 
   // All API responses must never be indexed
   app.use('/api', (_req: Request, res: Response, next) => {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     next();
+  });
+
+  // Public human-check configuration (returns public site key only when configured)
+  app.get('/api/spam-check/config', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const enabled = isTurnstileEnabled();
+    res.json({
+      enabled,
+      siteKey: enabled ? getTurnstileSiteKey() : null,
+    });
   });
 
   // Health check — never exposes secrets or provider names
@@ -286,11 +344,13 @@ async function startServer() {
     }
 
     try {
+      await expireOverdueOpportunitiesIfNeeded();
       const [oppRes, catRes] = await Promise.all([
         anon
           .from('opportunities')
           .select('id', { count: 'exact', head: true })
-          .eq('status', 'published'),
+          .eq('status', 'published')
+          .or(buildActiveDeadlineOrFilter()),
         anon
           .from('categories')
           .select('id', { count: 'exact', head: true })
@@ -382,20 +442,40 @@ async function startServer() {
     }
   });
 
-  // Public report submission (validated server-side)
+  // Public report submission (server-enforced rate limit + optional Turnstile + validation)
   app.post('/api/reports', async (req: Request, res: Response) => {
     try {
-      const body = req.body as {
+      const body = (req.body ?? {}) as {
         opportunityId?: unknown;
         reason?: unknown;
         details?: unknown;
+        turnstileToken?: unknown;
       };
+
+      const oppKey =
+        typeof body.opportunityId === 'string' ? body.opportunityId : '';
+      if (!enforceRouteRateLimit(req, res, 'report', oppKey)) {
+        return;
+      }
+
       if (
         typeof body?.opportunityId !== 'string' ||
         typeof body?.reason !== 'string'
       ) {
         res.status(400).json({
           error: 'Please select a valid reason for reporting this listing.',
+        });
+        return;
+      }
+
+      const humanCheck = await verifyTurnstileToken(
+        body.turnstileToken,
+        getClientIp(req)
+      );
+      if (!humanCheck.ok) {
+        res.status(humanCheck.status).json({
+          code: humanCheck.code,
+          error: humanCheck.message,
         });
         return;
       }
@@ -430,9 +510,56 @@ async function startServer() {
     }
   });
 
-  // Server-enforced email sign-up (requires explicit Terms & Privacy consent)
+  // Public contact message preparation (server-enforced rate limit + validation)
+  app.post('/api/contact', (req: Request, res: Response) => {
+    const emailHint =
+      typeof (req.body as { email?: unknown } | undefined)?.email === 'string'
+        ? (req.body as { email: string }).email
+        : '';
+    if (!enforceRouteRateLimit(req, res, 'contact', emailHint)) {
+      return;
+    }
+
+    const prepared = prepareContactSubmission(req.body);
+    if (!prepared.ok) {
+      res.status(prepared.status).json({
+        code: prepared.code,
+        error: prepared.message,
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      mailtoUrl: prepared.data.mailtoUrl,
+      formattedMessage: prepared.data.formattedMessage,
+    });
+  });
+
+  // Server-enforced email sign-up (rate limit + human check + explicit Terms & Privacy consent)
   app.post('/api/auth/signup', async (req: Request, res: Response) => {
     try {
+      const body = (req.body ?? {}) as {
+        email?: unknown;
+        turnstileToken?: unknown;
+      };
+      const emailKey = typeof body.email === 'string' ? body.email : '';
+      if (!enforceRouteRateLimit(req, res, 'signup', emailKey)) {
+        return;
+      }
+
+      const humanCheck = await verifyTurnstileToken(
+        body.turnstileToken,
+        getClientIp(req)
+      );
+      if (!humanCheck.ok) {
+        res.status(humanCheck.status).json({
+          code: humanCheck.code,
+          error: humanCheck.message,
+        });
+        return;
+      }
+
       const result = await signUpWithConsent(req, getSiteOrigin(req));
       if (!result.ok) {
         res.status(result.status).json({
@@ -447,6 +574,66 @@ async function startServer() {
       res.status(503).json({
         code: 'SIGNUP_FAILED',
         error: 'Could not complete registration right now. Please try again.',
+      });
+    }
+  });
+
+  // Server-enforced email/password login (rate limited)
+  app.post('/api/auth/login', async (req: Request, res: Response) => {
+    try {
+      const emailKey =
+        typeof (req.body as { email?: unknown } | undefined)?.email === 'string'
+          ? (req.body as { email: string }).email
+          : '';
+      if (!enforceRouteRateLimit(req, res, 'login', emailKey)) {
+        return;
+      }
+
+      const result = await loginWithPasswordServer(req);
+      if (!result.ok) {
+        res.status(result.status).json({
+          code: result.code,
+          error: result.message,
+          needsVerification: Boolean(result.needsVerification),
+        });
+        return;
+      }
+
+      resetRouteRateLimit(req, 'login', emailKey);
+      res.json(result.data);
+    } catch {
+      res.status(503).json({
+        code: 'LOGIN_FAILED',
+        error: 'Unable to log in right now. Please try again shortly.',
+      });
+    }
+  });
+
+  // Server-enforced password reset request (rate limited)
+  app.post('/api/auth/password-reset', async (req: Request, res: Response) => {
+    try {
+      const emailKey =
+        typeof (req.body as { email?: unknown } | undefined)?.email === 'string'
+          ? (req.body as { email: string }).email
+          : '';
+      if (!enforceRouteRateLimit(req, res, 'password_reset', emailKey)) {
+        return;
+      }
+
+      const result = await requestPasswordResetServer(req, getSiteOrigin(req));
+      if (!result.ok) {
+        res.status(result.status).json({
+          code: result.code,
+          error: result.message,
+        });
+        return;
+      }
+
+      res.json(result.data);
+    } catch {
+      res.status(503).json({
+        code: 'PASSWORD_RESET_FAILED',
+        error: 'Could not send a password reset email right now.',
       });
     }
   });
@@ -498,6 +685,53 @@ async function startServer() {
       res.status(503).json({
         code: 'PROFILE_UPDATE_FAILED',
         error: 'Could not save your profile changes right now.',
+      });
+    }
+  });
+
+  // Download personal data export (profile, interests, saved items)
+  app.get('/api/account/export', async (req: Request, res: Response) => {
+    try {
+      const result = await exportMyAccountData(req, getSiteOrigin(req));
+      if (!result.ok) {
+        res.status(result.status).json({
+          code: result.code,
+          error: result.message,
+        });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${result.data.filename}"`
+      );
+      res.send(JSON.stringify(result.data.payload, null, 2));
+    } catch {
+      res.status(503).json({
+        code: 'EXPORT_FAILED',
+        error: 'Could not prepare your data export right now.',
+      });
+    }
+  });
+
+  // Permanently delete own account, profile, saved items, and roles
+  app.post('/api/account/delete', async (req: Request, res: Response) => {
+    try {
+      const result = await deleteMyAccount(req);
+      if (!result.ok) {
+        res.status(result.status).json({
+          code: result.code,
+          error: result.message,
+        });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(result.data);
+    } catch {
+      res.status(503).json({
+        code: 'ACCOUNT_DELETE_FAILED',
+        error: 'Could not delete your account right now. Please try again.',
       });
     }
   });
@@ -909,18 +1143,26 @@ async function startServer() {
     if (oppMatch) {
       const slug = decodeURIComponent(oppMatch[1]);
       const opp = await queryOpportunityBySlug(slug).catch(() => null);
-      const allowIndex = indexingOn && Boolean(opp) && !opp?.is_sample;
+      const allowIndex =
+        indexingOn && Boolean(opp) && !opp?.is_sample && !opp?.labels.isExpired;
+      const ogImageUrl = `${origin}/og-share.png`;
       const meta = opp
         ? {
             title: `${opp.title} — OpportunityForUs (OFU)`,
-            description: opp.summary,
+            description: opp.organisation?.name
+              ? `${opp.organisation.name} — ${opp.summary}`
+              : opp.summary,
             canonicalUrl: `${origin}/opportunities/${opp.slug}`,
+            imageUrl: ogImageUrl,
+            imageAlt: `${opp.title} on OpportunityForUs (OFU)`,
           }
         : {
             title: 'This opportunity is no longer available — OpportunityForUs (OFU)',
             description:
               'This opportunity is no longer available on OpportunityForUs. Explore other published opportunities.',
             canonicalUrl: `${origin}${pathname}`,
+            imageUrl: ogImageUrl,
+            imageAlt: 'OpportunityForUs (OFU) — Opportunities Without Limits.',
           };
       let html = injectPageSeo(templateHtml, meta);
       html = applyRobotsPolicy(html, res, allowIndex);

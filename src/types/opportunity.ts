@@ -60,6 +60,7 @@ export interface OpportunitySummary {
   deadline_timezone: string | null;
   is_rolling: boolean;
   published_at: string | null;
+  status?: OpportunityStatus;
   is_verified: boolean;
   is_sample: boolean;
   category: CategoryRecord | null;
@@ -133,6 +134,7 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function computeOpportunityLabels(
   input: {
+    status?: OpportunityStatus;
     opens_at?: string | null;
     deadline_at: string | null;
     is_rolling: boolean;
@@ -141,7 +143,7 @@ export function computeOpportunityLabels(
   now = new Date()
 ): OpportunityLabels {
   const nowMs = now.getTime();
-  let isExpired = false;
+  let isExpired = input.status === 'expired';
   let isClosingSoon = false;
   let isRecentlyAdded = false;
   let isOpensSoon = false;
@@ -153,12 +155,12 @@ export function computeOpportunityLabels(
       : null;
 
   let deadlineMs: number | null = null;
-  if (!input.is_rolling && input.deadline_at) {
+  if (!isExpired && !input.is_rolling && input.deadline_at) {
     const parsedDeadline = Date.parse(input.deadline_at);
     if (!Number.isNaN(parsedDeadline)) {
       deadlineMs = parsedDeadline;
       const diff = deadlineMs - nowMs;
-      if (diff < 0) {
+      if (diff <= 0) {
         isExpired = true;
       } else if (diff <= FOURTEEN_DAYS_MS) {
         isClosingSoon = true;
@@ -166,10 +168,10 @@ export function computeOpportunityLabels(
     }
   }
 
-  if (opensMs !== null) {
+  if (!isExpired && opensMs !== null) {
     if (opensMs > nowMs) {
       isOpensSoon = true;
-    } else if (!isExpired && (input.is_rolling || deadlineMs === null || nowMs <= deadlineMs)) {
+    } else if (input.is_rolling || deadlineMs === null || nowMs < deadlineMs) {
       isOpenNow = true;
     }
   }

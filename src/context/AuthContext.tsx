@@ -48,6 +48,7 @@ export interface SignUpInput {
   country: string;
   interest?: string;
   acceptedTerms: boolean;
+  turnstileToken?: string;
 }
 
 export interface AuthActionResult {
@@ -77,7 +78,8 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<AuthActionResult>;
   signInWithProvider: (
     provider: SocialProvider,
-    nextPath?: string
+    nextPath?: string,
+    options?: { reauthenticate?: boolean }
   ) => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
   resendVerification: (email: string) => Promise<AuthActionResult>;
@@ -314,6 +316,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             country,
             interest,
             acceptedTerms: true,
+            turnstileToken: input.turnstileToken ?? '',
           }),
         });
 
@@ -370,45 +373,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
         });
 
-        if (error) {
-          const needsVerif = error.message
-            .toLowerCase()
-            .includes('email not confirmed');
-          if (needsVerif) {
+        const payload = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          needsVerification?: boolean;
+          session?: { access_token: string; refresh_token: string };
+        };
+
+        if (!res.ok || !payload.session) {
+          if (payload.needsVerification) {
             setPendingVerificationEmail(email);
           }
           return {
             ok: false,
-            needsVerification: needsVerif,
-            error: toFriendlyAuthError(error),
+            needsVerification: Boolean(payload.needsVerification),
+            error:
+              payload.error ||
+              'The email address or password you entered does not match an account. Please check and try again.',
           };
         }
 
-        if (!data.user?.email_confirmed_at) {
-          setPendingVerificationEmail(email);
-          await supabase.auth.signOut({ scope: 'local' });
-          clearAccountState();
+        const { data: sessionData, error: sessionErr } =
+          await supabase.auth.setSession(payload.session);
+        if (sessionErr || !sessionData.session) {
           return {
             ok: false,
-            needsVerification: true,
-            error:
-              'Please verify your email address using the link sent to your inbox before logging in.',
+            error: toFriendlyAuthError(sessionErr),
           };
         }
 
         setSessionNotice(null);
-        await syncVerifiedAccount(data.session);
+        await syncVerifiedAccount(sessionData.session);
         return { ok: true };
       } catch (err) {
         return { ok: false, error: toFriendlyAuthError(err) };
       }
     },
-    [clearAccountState, supabase, syncVerifiedAccount]
+    [supabase, syncVerifiedAccount]
   );
 
   const signOut = useCallback(async () => {
@@ -476,12 +482,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/reset-password`,
+        const res = await fetch('/api/auth/password-reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email }),
         });
-        if (error) {
-          return { ok: false, error: toFriendlyAuthError(error) };
+
+        const payload = (await res.json().catch(() => ({}))) as {
+          sent?: boolean;
+          error?: string;
+        };
+
+        if (!res.ok) {
+          return {
+            ok: false,
+            error:
+              payload.error ||
+              'Could not send a password reset email right now. Please try again.',
+          };
         }
+
         return { ok: true };
       } catch (err) {
         return { ok: false, error: toFriendlyAuthError(err) };
@@ -544,7 +564,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithProvider = useCallback(
     async (
       provider: SocialProvider,
-      nextPath?: string
+      nextPath?: string,
+      options?: { reauthenticate?: boolean }
     ): Promise<AuthActionResult> => {
       if (!supabase) {
         return {
@@ -566,6 +587,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           provider,
           options: {
             redirectTo: `${window.location.origin}/auth/callback`,
+            ...(options?.reauthenticate && provider === 'google'
+              ? { queryParams: { prompt: 'select_account' } }
+              : {}),
           },
         });
         if (error) {

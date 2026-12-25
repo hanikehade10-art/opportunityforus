@@ -17,6 +17,7 @@ import {
   StaffRole,
 } from '../src/types/admin';
 import { OpportunityFormat, OpportunityStatus } from '../src/types/opportunity';
+import { expireOverdueOpportunitiesIfNeeded } from './opportunitiesApi';
 
 export type ApiResult<T> =
   | { ok: true; status?: number; data: T }
@@ -273,6 +274,8 @@ export async function getAdminOverview(
     };
   }
 
+  await expireOverdueOpportunitiesIfNeeded();
+
   const [
     totalRes,
     pubRes,
@@ -360,6 +363,8 @@ export async function listAdminOpportunities(
       message: 'Directory service is temporarily unavailable.',
     };
   }
+
+  await expireOverdueOpportunitiesIfNeeded();
 
   const statusFilter =
     typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : '';
@@ -1836,6 +1841,8 @@ export async function listModerationLog(
       message: 'Service temporarily unavailable.',
     };
   }
+
+  await expireOverdueOpportunitiesIfNeeded();
 
   let { data, error } = await client
     .from('moderation_log')

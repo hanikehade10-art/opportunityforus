@@ -46,6 +46,7 @@ export function LoginPage({
   const [needsVerification, setNeedsVerification] = useState(false);
 
   const nextPath = getSafeNextPath(queryString);
+  const accountDeleted = new URLSearchParams(queryString).get('deleted') === '1';
 
   useEffect(() => {
     if (!loading && isVerified) {
@@ -121,6 +122,16 @@ export function LoginPage({
               Sign in to access your verified dashboard and saved opportunities.
             </p>
           </header>
+
+          {accountDeleted && (
+            <div
+              role="status"
+              className="rounded-[var(--radius-control)] border border-verified/35 bg-verified-surface p-3.5 text-sm font-medium text-primary"
+            >
+              Your account, profile, saved opportunities, and roles have been
+              permanently deleted.
+            </div>
+          )}
 
           {sessionNotice && (
             <div
