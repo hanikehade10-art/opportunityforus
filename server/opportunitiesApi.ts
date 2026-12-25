@@ -737,15 +737,8 @@ export async function queryHomepageHighlights(
 
   if (restricted && visibleCategories.length === 0) {
     return {
-      featured: [],
-      latest: [],
+      available: [],
       categories: [],
-      stats: {
-        listingsCount: 0,
-        categoriesCount: 0,
-        countriesCount: 0,
-        hasWorldwide: false,
-      },
       restrictedToSelectedCategories: true,
       selectedCategories: viewer.selectedCategories,
     };
@@ -759,19 +752,13 @@ export async function queryHomepageHighlights(
     .eq('status', 'published')
     .or(activeFilter)
     .order('published_at', { ascending: false })
-    .limit(restricted ? 40 : 16);
-
-  let statsQuery = client
-    .from('opportunities')
-    .select('eligible_countries, is_worldwide, is_rolling, deadline_at, status, category_id')
-    .eq('status', 'published');
+    .limit(500);
 
   if (restricted) {
     oppsQuery = oppsQuery.in('category_id', allowedCategoryIds);
-    statsQuery = statsQuery.in('category_id', allowedCategoryIds);
   }
 
-  const [oppsRes, statsRes] = await Promise.all([oppsQuery, statsQuery]);
+  const oppsRes = await oppsQuery;
 
   let oppsData: unknown = oppsRes.data;
   let oppsError = oppsRes.error;
@@ -782,7 +769,7 @@ export async function queryHomepageHighlights(
       .eq('status', 'published')
       .or(activeFilter)
       .order('published_at', { ascending: false })
-      .limit(restricted ? 40 : 16);
+      .limit(500);
     if (restricted) {
       fallbackQuery = fallbackQuery.in('category_id', allowedCategoryIds);
     }
@@ -795,70 +782,25 @@ export async function queryHomepageHighlights(
     throw new Error('DIRECTORY_QUERY_FAILED');
   }
 
-  const all = filterOpportunitySummariesForViewer(
+  const filtered = filterOpportunitySummariesForViewer(
     ((oppsData ?? []) as unknown as RawOpportunityRow[])
       .map(mapSummary)
       .filter((item) => !item.labels.isExpired),
     viewer
   );
-  const latest = all.slice(0, 3);
 
-  // Pick 3 featured records across diverse categories so artisans/farmers/competitions/creatives stand out
-  const featured: OpportunitySummary[] = [];
-  const usedCategories = new Set<string>();
-  for (const item of all) {
-    const catSlug = item.category?.slug ?? item.id;
-    if (!usedCategories.has(catSlug)) {
-      featured.push(item);
-      usedCategories.add(catSlug);
-    }
-    if (featured.length === 3) break;
-  }
-  if (featured.length < 3) {
-    for (const item of all) {
-      if (!featured.some((f) => f.id === item.id)) {
-        featured.push(item);
-      }
-      if (featured.length === 3) break;
-    }
-  }
-
-  const allowedIdSet = new Set(allowedCategoryIds);
-  const statsRows = (
-    (statsRes.data ?? []) as Array<{
-      eligible_countries: string[] | null;
-      is_worldwide: boolean;
-      is_rolling: boolean;
-      deadline_at: string | null;
-      status?: string | null;
-      category_id?: string | null;
-    }>
-  ).filter(
-    (row) =>
-      !isRowDeadlineExpired(row, nowMs) &&
-      (!restricted || (row.category_id ? allowedIdSet.has(row.category_id) : false))
-  );
-
-  const distinctCountries = new Set<string>();
-  let hasWorldwide = false;
-  for (const row of statsRows) {
-    if (row.is_worldwide) hasWorldwide = true;
-    for (const code of row.eligible_countries ?? []) {
-      const cleaned = code.trim().toUpperCase();
-      if (cleaned) distinctCountries.add(cleaned);
-    }
+  // Ensure no opportunity is ever returned twice
+  const seenIds = new Set<string>();
+  const available: OpportunitySummary[] = [];
+  for (const item of filtered) {
+    if (seenIds.has(item.id)) continue;
+    seenIds.add(item.id);
+    available.push(item);
   }
 
   return {
-    featured,
-    latest,
+    available,
     categories: visibleCategories,
-    stats: {
-      listingsCount: statsRows.length,
-      categoriesCount: visibleCategories.length,
-      countriesCount: distinctCountries.size,
-      hasWorldwide,
-    },
     restrictedToSelectedCategories: restricted,
     selectedCategories: viewer?.selectedCategories,
   };

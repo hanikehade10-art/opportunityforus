@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   OpportunitySummary,
+  formatDeadlineDateOnly,
   getDefaultOpportunityImage,
 } from '../types/opportunity';
 import {
@@ -48,6 +49,7 @@ export function OpportunityCard({
   const categorySlug = opportunity.category?.slug;
   const iconName = getCategoryIconName(categorySlug);
   const fallbackTheme = getCategoryFallbackTheme(categorySlug);
+  const closingDateText = formatDeadlineDateOnly(opportunity);
   const HeadingTag = headingLevel;
 
   return (
@@ -116,6 +118,11 @@ export function OpportunityCard({
               {opportunity.category?.name ?? 'General'}
             </span>
           </p>
+          {closingDateText && (
+            <p className="text-xs sm:text-sm font-medium text-ink-muted">
+              Closes {closingDateText}
+            </p>
+          )}
           {footerNote && (
             <p className="text-xs sm:text-sm text-ink-muted">{footerNote}</p>
           )}

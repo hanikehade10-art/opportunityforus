@@ -31,10 +31,7 @@ import { CategoryIcon } from './components/CategoryVisual';
 import { OpportunityCard } from './components/OpportunityCard';
 import { BackButton } from './components/BackButton';
 import { OpportunityCardSkeleton } from './components/Skeletons';
-import {
-  HeroPathways,
-  LiveCountersStrip,
-} from './components/HomepageShowcase';
+import { HeroPathways } from './components/HomepageShowcase';
 import {
   CategoryPhotoBento,
   EditorialPhoto,
@@ -408,35 +405,67 @@ export default function App() {
     }
   }, [route.pathname]);
 
-  // Fetch real published Featured & Latest records + live active categories
+  // Fetch all active published opportunities matching user categories + active categories,
+  // and keep the listing updated automatically when new opportunities are published.
   useEffect(() => {
     if (route.pathname !== '/' && route.pathname !== '/categories') return;
     let cancelled = false;
-    setHighlightsLoading(true);
+    const isFirstLoad = highlights === null;
+    if (isFirstLoad) {
+      setHighlightsLoading(true);
+    }
     setHighlightsError(false);
 
-    fetch('/api/opportunities/highlights', {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error('Failed');
-        return (await res.json()) as HighlightsResponse;
+    const fetchHighlights = (silent: boolean) => {
+      if (!silent) {
+        setHighlightsLoading(true);
+        setHighlightsError(false);
+      }
+
+      fetch('/api/opportunities/highlights', {
+        cache: 'no-store',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       })
-      .then((json) => {
-        if (!cancelled) {
-          setHighlights(json);
-          setHighlightsLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setHighlightsError(true);
-          setHighlightsLoading(false);
-        }
-      });
+        .then(async (res) => {
+          if (!res.ok) throw new Error('Failed');
+          return (await res.json()) as HighlightsResponse;
+        })
+        .then((json) => {
+          if (!cancelled) {
+            setHighlights(json);
+            setHighlightsLoading(false);
+            setHighlightsError(false);
+          }
+        })
+        .catch(() => {
+          if (!cancelled && !silent) {
+            setHighlightsError(true);
+            setHighlightsLoading(false);
+          }
+        });
+    };
+
+    fetchHighlights(false);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        fetchHighlights(true);
+      }
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchHighlights(true);
+      }
+    }, 60_000);
 
     return () => {
       cancelled = true;
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.clearInterval(intervalId);
     };
   }, [route.pathname, selectedCategoriesKey, token, user?.id]);
 
@@ -861,13 +890,7 @@ export default function App() {
               </div>
             </section>
 
-            {/* 2. Live Directory Counters (White) */}
-            <LiveCountersStrip
-              stats={highlights?.stats}
-              loading={highlightsLoading}
-            />
-
-            {/* 3. Popular Opportunity Categories (Ivory) */}
+            {/* 2. Popular Opportunity Categories (Ivory) */}
             <section
               id="categories"
               aria-labelledby="categories-heading"
@@ -949,25 +972,25 @@ export default function App() {
               </div>
             </section>
 
-            {/* 4. Featured & Recently Added Opportunities (White) */}
+            {/* 3. Available Opportunities (White) */}
             <section
               id="opportunities"
               aria-labelledby="opportunities-heading"
               className="border-b border-hairline bg-white"
             >
-              <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 space-y-12">
+              <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 space-y-10">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                   <div className="space-y-2 max-w-2xl">
                     <h2
                       id="opportunities-heading"
                       className="text-3xl font-extrabold text-primary sm:text-4xl"
                     >
-                      Featured &amp; recently added
+                      Available Opportunities
                     </h2>
                     <p className="text-base sm:text-lg leading-relaxed text-ink-muted">
                       {isRestrictedUser
-                        ? 'Real published listings matching your selected categories, with clear dates, eligibility, and direct official links.'
-                        : 'Real published listings from the OpportunityForUs directory, with clear dates, eligibility, and direct official links.'}
+                        ? 'Published opportunities matching your selected categories, with clear dates, eligibility, and direct official links.'
+                        : 'Published opportunities across the OpportunityForUs directory, with clear dates, eligibility, and direct official links.'}
                     </p>
                   </div>
 
@@ -979,7 +1002,7 @@ export default function App() {
                     }}
                     className="group inline-flex min-h-12 items-center gap-2 self-start rounded-[var(--radius-control)] border border-hairline bg-canvas px-5 py-2.5 text-base font-semibold text-primary hover:border-[#4B6CB7] hover:bg-white whitespace-nowrap"
                   >
-                    <span>Explore all listings</span>
+                    <span>Explore All Opportunities</span>
                     <ArrowRight className="h-4 w-4 shrink-0 text-[#4B6CB7]" aria-hidden="true" />
                   </a>
                 </div>
@@ -987,10 +1010,10 @@ export default function App() {
                 {highlightsLoading ? (
                   <div
                     role="status"
-                    aria-label="Loading featured and latest opportunities"
+                    aria-label="Loading available opportunities"
                     className="grid gap-3.5 lg:grid-cols-2"
                   >
-                    <span className="sr-only">Loading featured and latest opportunities...</span>
+                    <span className="sr-only">Loading available opportunities...</span>
                     <OpportunityCardSkeleton />
                     <OpportunityCardSkeleton />
                   </div>
@@ -1006,13 +1029,11 @@ export default function App() {
                       }}
                       className="font-semibold text-[#4B6CB7] underline underline-offset-4"
                     >
-                      Explore Opportunities
+                      Explore All Opportunities
                     </a>
                     .
                   </div>
-                ) : !highlights ||
-                  (highlights.featured.length === 0 &&
-                    highlights.latest.length === 0) ? (
+                ) : !highlights || highlights.available.length === 0 ? (
                   <div className="rounded-[var(--radius-card)] border border-hairline bg-canvas p-6 text-base text-ink space-y-3">
                     <p>
                       {highlights?.restrictedToSelectedCategories
@@ -1030,40 +1051,16 @@ export default function App() {
                     )}
                   </div>
                 ) : (
-                  <div className="space-y-10">
-                    {highlights.featured.length > 0 && (
-                      <div className="space-y-4">
-                        <h3 className="font-display text-xl font-bold text-[#0B1F44]">
-                          Featured opportunities
-                        </h3>
-                        <div className="grid gap-3.5 lg:grid-cols-2">
-                          {highlights.featured.map((item) => (
-                            <OpportunityCard
-                              key={item.id}
-                              opportunity={item}
-                              onNavigate={navigate}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {highlights.latest.length > 0 && (
-                      <div className="space-y-4">
-                        <h3 className="font-display text-xl font-bold text-[#0B1F44]">
-                          Recently added
-                        </h3>
-                        <div className="grid gap-3.5 lg:grid-cols-2">
-                          {highlights.latest.map((item) => (
-                            <OpportunityCard
-                              key={item.id}
-                              opportunity={item}
-                              onNavigate={navigate}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                  <div className="grid gap-3.5 lg:grid-cols-2">
+                    {Array.from(
+                      new Map(highlights.available.map((item) => [item.id, item])).values()
+                    ).map((item) => (
+                      <OpportunityCard
+                        key={item.id}
+                        opportunity={item}
+                        onNavigate={navigate}
+                      />
+                    ))}
                   </div>
                 )}
               </div>

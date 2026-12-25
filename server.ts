@@ -393,13 +393,14 @@ async function startServer() {
     }
   });
 
-  // Homepage Featured & Latest published highlights (filtered per user selected_categories when signed in)
+  // Homepage Available Opportunities & active categories (filtered per user selected_categories when signed in)
   app.get('/api/opportunities/highlights', async (req: Request, res: Response) => {
     try {
       const viewer = await resolveOptionalViewer(req);
-      if (viewer) {
-        res.setHeader('Cache-Control', 'private, no-store');
-      }
+      res.setHeader(
+        'Cache-Control',
+        viewer ? 'private, no-store' : 'no-store'
+      );
       const data = await queryHomepageHighlights(viewer);
       res.json(data);
     } catch {

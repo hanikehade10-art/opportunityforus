@@ -5,7 +5,6 @@ import {
   Sprout,
   Wrench,
 } from 'lucide-react';
-import { HighlightsStats } from '../types/opportunity';
 
 const SHOWCASE_CARDS = [
   {
@@ -109,64 +108,6 @@ export function HeroPathways({
           </button>
         );
       })}
-    </div>
-  );
-}
-
-export function LiveCountersStrip({
-  stats,
-  loading,
-}: {
-  stats?: HighlightsStats;
-  loading: boolean;
-}) {
-  const listingsCount = stats?.listingsCount ?? 0;
-  const countriesCount = stats?.countriesCount ?? 0;
-  const hasWorldwide = stats?.hasWorldwide ?? false;
-
-  return (
-    <section
-      aria-label="Live directory snapshot"
-      className="border-b border-hairline bg-white"
-    >
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-        <div className="grid grid-cols-1 divide-y divide-hairline sm:grid-cols-2 sm:divide-y-0 sm:divide-x">
-          <div className="py-4 sm:py-1 sm:pr-8">
-            <p className="font-display text-3xl font-extrabold text-[#0B1F44] sm:text-4xl">
-              {loading && !stats ? (
-                <span className="ofu-skeleton inline-block h-9 w-16 align-middle" />
-              ) : (
-                <span className="tabular-nums">
-                  {listingsCount.toLocaleString('en-US')}
-                </span>
-              )}
-            </p>
-            <p className="mt-1 text-base font-semibold text-ink">
-              Published opportunities
-            </p>
-            <p className="text-sm text-ink-muted">Live from the directory</p>
-          </div>
-
-          <div className="py-4 sm:py-1 sm:pl-8">
-            <p className="font-display text-3xl font-extrabold text-[#0B1F44] sm:text-4xl">
-              {loading && !stats ? (
-                <span className="ofu-skeleton inline-block h-9 w-16 align-middle" />
-              ) : (
-                <span className="tabular-nums">
-                  {countriesCount.toLocaleString('en-US')}
-                  {hasWorldwide ? '+' : ''}
-                </span>
-              )}
-            </p>
-            <p className="mt-1 text-base font-semibold text-ink">
-              Eligible countries
-            </p>
-            <p className="text-sm text-ink-muted">
-              {hasWorldwide ? 'Plus worldwide online programmes' : 'Across published listings'}
-            </p>
-          </div>
-        </div>
       </div>
-    </section>
   );
 }

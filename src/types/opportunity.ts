@@ -106,18 +106,9 @@ export interface ExploreResponse {
   selectedCategories?: string[];
 }
 
-export interface HighlightsStats {
-  listingsCount: number;
-  categoriesCount: number;
-  countriesCount: number;
-  hasWorldwide: boolean;
-}
-
 export interface HighlightsResponse {
-  featured: OpportunitySummary[];
-  latest: OpportunitySummary[];
+  available: OpportunitySummary[];
   categories: CategoryRecord[];
-  stats?: HighlightsStats;
   restrictedToSelectedCategories?: boolean;
   selectedCategories?: string[];
 }
@@ -312,6 +303,15 @@ export function formatOpensDateOnly(item: {
   deadline_timezone: string | null;
 }): string | null {
   return formatInZone(item.opens_at, item.deadline_timezone);
+}
+
+export function formatDeadlineDateOnly(item: {
+  deadline_at: string | null;
+  deadline_timezone: string | null;
+  is_rolling: boolean;
+}): string | null {
+  if (item.is_rolling || !item.deadline_at) return null;
+  return formatInZone(item.deadline_at, item.deadline_timezone);
 }
 
 export function formatOpensText(item: {
