@@ -4,8 +4,19 @@ import {
   createSupabaseAnonClient,
 } from './supabaseAdmin';
 import { toFriendlyAuthError } from '../src/lib/authErrors';
+import {
+  DirectoryViewerContext,
+  extractValidCategorySlugsBestEffort,
+  normalizeCategorySelection,
+} from './categoryPersonalisation';
 
 export const CURRENT_TERMS_VERSION = '2026-12';
+
+export interface NotificationPreferences {
+  email_updates: boolean;
+  deadline_reminders: boolean;
+  push_updates: boolean;
+}
 
 export interface AuthenticatedAccountPayload {
   user: {
@@ -17,6 +28,8 @@ export interface AuthenticatedAccountPayload {
     display_name: string;
     country: string | null;
     interests: string[];
+    selected_categories: string[];
+    notification_preferences: NotificationPreferences;
     skills: string[];
     professions: string[];
     preferred_locations: string[];
@@ -36,18 +49,30 @@ export type AuthCheckResult =
   | { ok: false; status: number; code: string; message: string };
 
 const PROFILE_SELECT_FIELDS_BASE =
-  'id, display_name, country, interests, skills, professions, preferred_locations, education_level, field_of_study, institution, created_at';
+  'id, display_name, country, interests, notification_preferences, skills, professions, preferred_locations, education_level, field_of_study, institution, created_at';
 
-const PROFILE_SELECT_FIELDS_WITH_CONSENT = `${PROFILE_SELECT_FIELDS_BASE}, terms_accepted_at, privacy_accepted_at, terms_version`;
+const PROFILE_SELECT_FIELDS_WITH_CONSENT = `${PROFILE_SELECT_FIELDS_BASE}, selected_categories, terms_accepted_at, privacy_accepted_at, terms_version`;
 
-function isMissingConsentColumnsError(
+function isMissingOptionalProfileColumnsError(
   err: { code?: string; message?: string } | null | undefined
 ): boolean {
   if (!err) return false;
   return (
     (err.code === '42703' || err.code === 'PGRST204') &&
-    /(terms_accepted_at|privacy_accepted_at|terms_version)/i.test(err.message ?? '')
+    /(selected_categories|terms_accepted_at|privacy_accepted_at|terms_version)/i.test(
+      err.message ?? ''
+    )
   );
+}
+
+function parseNotificationPreferences(raw: unknown): NotificationPreferences {
+  const obj =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    email_updates: obj.email_updates === true,
+    deadline_reminders: obj.deadline_reminders === true,
+    push_updates: obj.push_updates === true,
+  };
 }
 
 function toStringArray(value: unknown): string[] {
@@ -101,6 +126,24 @@ export async function signUpWithConsent(
     typeof body.country === 'string' ? body.country.trim().slice(0, 80) : '';
   const interest =
     typeof body.interest === 'string' ? body.interest.trim().slice(0, 60) : '';
+  const rawCategoryInput =
+    body.selectedCategories !== undefined
+      ? body.selectedCategories
+      : interest
+        ? [interest]
+        : [];
+
+  const categoryCheck = normalizeCategorySelection(rawCategoryInput, {
+    required: true,
+  });
+  if (!categoryCheck.ok) {
+    return {
+      ok: false,
+      status: 400,
+      code: categoryCheck.code,
+      message: categoryCheck.message,
+    };
+  }
 
   if (!fullName || !email || !password || !country) {
     return {
@@ -151,7 +194,8 @@ export async function signUpWithConsent(
       data: {
         display_name: fullName,
         country,
-        interests: interest ? [interest] : [],
+        selected_categories: categoryCheck.slugs,
+        interests: categoryCheck.names,
         terms_accepted: true,
         terms_accepted_at: acceptedAt,
         privacy_accepted_at: acceptedAt,
@@ -189,20 +233,27 @@ export async function signUpWithConsent(
     };
   }
 
-  // Ensure consent timestamp + version are recorded on profiles even if trigger predates 011
+  // Ensure consent timestamp + selected_categories are recorded on profiles even if trigger predates 014
   const admin = createSupabaseAdminClient();
   if (admin && data.user?.id) {
     const { error: consentErr } = await admin
       .from('profiles')
       .update({
+        selected_categories: categoryCheck.slugs,
+        interests: categoryCheck.names,
         terms_accepted_at: acceptedAt,
         privacy_accepted_at: acceptedAt,
         terms_version: CURRENT_TERMS_VERSION,
       })
       .eq('id', data.user.id);
 
-    if (consentErr && !isMissingConsentColumnsError(consentErr)) {
-      // Non-fatal: metadata still preserves consent timestamp and version
+    if (consentErr && isMissingOptionalProfileColumnsError(consentErr)) {
+      await admin
+        .from('profiles')
+        .update({
+          interests: categoryCheck.names,
+        })
+        .eq('id', data.user.id);
     }
   }
 
@@ -451,6 +502,10 @@ export async function verifyAuthenticatedAccount(
       ? meta.country.trim()
       : null;
   const metaInterests = toStringArray(meta.interests);
+  const metaSelectedCategories =
+    extractValidCategorySlugsBestEffort(meta.selected_categories).length > 0
+      ? extractValidCategorySlugsBestEffort(meta.selected_categories)
+      : extractValidCategorySlugsBestEffort(metaInterests);
 
   const metaTermsAcceptedAt =
     typeof meta.terms_accepted_at === 'string' && meta.terms_accepted_at.trim()
@@ -470,11 +525,13 @@ export async function verifyAuthenticatedAccount(
         ? CURRENT_TERMS_VERSION
         : null;
 
-  let consentColumnsSupported = true;
+  let extendedProfileColumnsSupported = true;
   type ProfileRowShape = Record<string, unknown> & {
     display_name?: string | null;
     country?: string | null;
     interests?: unknown;
+    selected_categories?: unknown;
+    notification_preferences?: unknown;
     skills?: unknown;
     professions?: unknown;
     preferred_locations?: unknown;
@@ -496,8 +553,8 @@ export async function verifyAuthenticatedAccount(
     .eq('id', authUser.id)
     .maybeSingle();
 
-  if (firstFetch.error && isMissingConsentColumnsError(firstFetch.error)) {
-    consentColumnsSupported = false;
+  if (firstFetch.error && isMissingOptionalProfileColumnsError(firstFetch.error)) {
+    extendedProfileColumnsSupported = false;
     const fallbackFetch = await admin
       .from('profiles')
       .select(PROFILE_SELECT_FIELDS_BASE)
@@ -520,7 +577,7 @@ export async function verifyAuthenticatedAccount(
   }
 
   let profile = existingProfile;
-  const selectFields = consentColumnsSupported
+  const selectFields = extendedProfileColumnsSupported
     ? PROFILE_SELECT_FIELDS_WITH_CONSENT
     : PROFILE_SELECT_FIELDS_BASE;
 
@@ -531,10 +588,13 @@ export async function verifyAuthenticatedAccount(
       country: metaCountry,
       interests: metaInterests,
     };
-    if (consentColumnsSupported && metaTermsAcceptedAt) {
-      insertPayload.terms_accepted_at = metaTermsAcceptedAt;
-      insertPayload.privacy_accepted_at = metaPrivacyAcceptedAt;
-      insertPayload.terms_version = metaTermsVersion;
+    if (extendedProfileColumnsSupported) {
+      insertPayload.selected_categories = metaSelectedCategories;
+      if (metaTermsAcceptedAt) {
+        insertPayload.terms_accepted_at = metaTermsAcceptedAt;
+        insertPayload.privacy_accepted_at = metaPrivacyAcceptedAt;
+        insertPayload.terms_version = metaTermsVersion;
+      }
     }
 
     const { data: inserted, error: insertErr } = await admin
@@ -558,17 +618,33 @@ export async function verifyAuthenticatedAccount(
     const needsInterests =
       (!Array.isArray(profile.interests) || profile.interests.length === 0) &&
       metaInterests.length > 0;
+    const existingSelected = extractValidCategorySlugsBestEffort(
+      profile.selected_categories
+    );
+    const needsSelectedCategories =
+      extendedProfileColumnsSupported &&
+      existingSelected.length === 0 &&
+      metaSelectedCategories.length > 0;
     const needsConsent =
-      consentColumnsSupported &&
+      extendedProfileColumnsSupported &&
       !profile.terms_accepted_at &&
       Boolean(metaTermsAcceptedAt);
 
-    if (needsName || needsCountry || needsInterests || needsConsent) {
+    if (
+      needsName ||
+      needsCountry ||
+      needsInterests ||
+      needsSelectedCategories ||
+      needsConsent
+    ) {
       const updatePayload: Record<string, unknown> = {
         display_name: needsName ? metaName : profile.display_name,
         country: needsCountry ? metaCountry : profile.country,
         interests: needsInterests ? metaInterests : profile.interests,
       };
+      if (needsSelectedCategories) {
+        updatePayload.selected_categories = metaSelectedCategories;
+      }
       if (needsConsent) {
         updatePayload.terms_accepted_at = metaTermsAcceptedAt;
         updatePayload.privacy_accepted_at = metaPrivacyAcceptedAt;
@@ -612,6 +688,21 @@ export async function verifyAuthenticatedAccount(
     role = roleRow.role;
   }
 
+  const finalInterests =
+    toStringArray(profile?.interests).length > 0
+      ? toStringArray(profile?.interests)
+      : metaInterests;
+
+  const dbSelectedCategories = extractValidCategorySlugsBestEffort(
+    profile?.selected_categories
+  );
+  const finalSelectedCategories =
+    dbSelectedCategories.length > 0
+      ? dbSelectedCategories
+      : extendedProfileColumnsSupported
+        ? metaSelectedCategories
+        : extractValidCategorySlugsBestEffort(finalInterests);
+
   return {
     ok: true,
     accessToken: token,
@@ -624,10 +715,11 @@ export async function verifyAuthenticatedAccount(
       profile: {
         display_name: profile?.display_name ?? metaName,
         country: profile?.country ?? metaCountry,
-        interests:
-          toStringArray(profile?.interests).length > 0
-            ? toStringArray(profile?.interests)
-            : metaInterests,
+        interests: finalInterests,
+        selected_categories: finalSelectedCategories,
+        notification_preferences: parseNotificationPreferences(
+          profile?.notification_preferences
+        ),
         skills: toStringArray(profile?.skills),
         professions: toStringArray(profile?.professions),
         preferred_locations: toStringArray(profile?.preferred_locations),
@@ -662,5 +754,28 @@ export async function verifyAuthenticatedAccount(
       },
       role,
     },
+  };
+}
+
+/**
+ * Resolves the authenticated caller on public/mixed directory endpoints
+ * without blocking anonymous browsing when no Authorization header is sent.
+ */
+export async function resolveOptionalViewer(
+  req: Request
+): Promise<DirectoryViewerContext | null> {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return null;
+  }
+  const result = await verifyAuthenticatedAccount(req);
+  if (!result.ok) {
+    return null;
+  }
+  return {
+    userId: result.data.user.id,
+    role: result.data.role,
+    accessToken: result.accessToken,
+    selectedCategories: result.data.profile.selected_categories,
   };
 }

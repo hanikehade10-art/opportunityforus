@@ -11,10 +11,18 @@ import { Session, User } from '@supabase/supabase-js';
 import { getSupabaseBrowserClient } from '../lib/supabaseClient';
 import { toFriendlyAuthError } from '../lib/authErrors';
 
+export interface NotificationPreferences {
+  email_updates: boolean;
+  deadline_reminders: boolean;
+  push_updates: boolean;
+}
+
 export interface AccountProfile {
   display_name: string;
   country: string | null;
   interests: string[];
+  selected_categories: string[];
+  notification_preferences: NotificationPreferences;
   skills: string[];
   professions: string[];
   preferred_locations: string[];
@@ -30,6 +38,7 @@ export interface AccountProfile {
 export interface UpdateProfileInput {
   display_name: string;
   country: string | null;
+  selected_categories?: string[];
   interests: string[];
   skills: string[];
   professions: string[];
@@ -46,7 +55,7 @@ export interface SignUpInput {
   email: string;
   password: string;
   country: string;
-  interest?: string;
+  selectedCategories: string[];
   acceptedTerms: boolean;
   turnstileToken?: string;
 }
@@ -86,6 +95,9 @@ interface AuthContextValue {
   requestPasswordReset: (email: string) => Promise<AuthActionResult>;
   updatePassword: (newPassword: string) => Promise<AuthActionResult>;
   updateProfile: (input: UpdateProfileInput) => Promise<AuthActionResult>;
+  updateNotificationPreferences: (
+    prefs: Partial<NotificationPreferences>
+  ) => Promise<AuthActionResult>;
   refreshAccount: () => Promise<void>;
 }
 
@@ -190,6 +202,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         interests: Array.isArray(meta.interests)
           ? (meta.interests.filter((i) => typeof i === 'string') as string[])
           : [],
+        selected_categories: Array.isArray(meta.selected_categories)
+          ? (meta.selected_categories.filter(
+              (i) => typeof i === 'string'
+            ) as string[]).slice(0, 5)
+          : [],
+        notification_preferences: {
+          email_updates: false,
+          deadline_reminders: false,
+          push_updates: false,
+        },
         skills: [],
         professions: [],
         preferred_locations: [],
@@ -289,12 +311,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const fullName = input.fullName.trim();
       const email = input.email.trim().toLowerCase();
       const country = input.country.trim();
-      const interest = input.interest?.trim() ?? '';
+      const selectedCategories = Array.from(
+        new Set(
+          (input.selectedCategories ?? [])
+            .map((c) => c.trim().toLowerCase())
+            .filter(Boolean)
+        )
+      );
 
       if (!fullName || !email || !input.password || !country) {
         return {
           ok: false,
           error: 'Please complete your full name, email, password, and country.',
+        };
+      }
+
+      if (selectedCategories.length === 0) {
+        return {
+          ok: false,
+          error: 'Please select at least 1 opportunity category (up to 5).',
+        };
+      }
+
+      if (selectedCategories.length > 5) {
+        return {
+          ok: false,
+          error: 'You can select up to 5 categories only.',
         };
       }
 
@@ -314,7 +356,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             email,
             password: input.password,
             country,
-            interest,
+            selectedCategories,
             acceptedTerms: true,
             turnstileToken: input.turnstileToken ?? '',
           }),
@@ -658,6 +700,70 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [clearAccountState, isVerified, session, supabase]
   );
 
+  const updateNotificationPreferences = useCallback(
+    async (
+      prefs: Partial<NotificationPreferences>
+    ): Promise<AuthActionResult> => {
+      if (!session?.access_token || !isVerified) {
+        return {
+          ok: false,
+          error: 'Please log in with a verified account to update notification settings.',
+        };
+      }
+
+      try {
+        const res = await fetch('/api/notifications/preferences', {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify(prefs),
+        });
+
+        if (res.status === 401) {
+          if (supabase) {
+            await supabase.auth.signOut({ scope: 'local' });
+          }
+          clearAccountState();
+          return {
+            ok: false,
+            error: 'Your session has expired. Please log in again.',
+          };
+        }
+
+        const json = (await res.json().catch(() => ({}))) as {
+          notification_preferences?: NotificationPreferences;
+          error?: string;
+        };
+
+        if (!res.ok || !json.notification_preferences) {
+          return {
+            ok: false,
+            error:
+              json.error || 'Could not update notification preferences right now.',
+          };
+        }
+
+        setProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                notification_preferences: json.notification_preferences!,
+              }
+            : prev
+        );
+        return { ok: true };
+      } catch {
+        return {
+          ok: false,
+          error: 'Could not update notification preferences right now.',
+        };
+      }
+    },
+    [clearAccountState, isVerified, session, supabase]
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -682,6 +788,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         requestPasswordReset,
         updatePassword,
         updateProfile,
+        updateNotificationPreferences,
         refreshAccount,
       }}
     >

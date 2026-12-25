@@ -1,11 +1,14 @@
 import { FormEvent, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
+  BellOff,
   CheckCircle2,
   Download,
   Eye,
   EyeOff,
   LogOut,
+  Mail,
   Plus,
   Shield,
   Trash2,
@@ -17,6 +20,17 @@ import { ProtectedRouteGate } from '../components/ProtectedRouteGate';
 import { useAuth } from '../context/AuthContext';
 import { CATEGORIES } from '../data/homepageContent';
 import { ALL_COUNTRIES, PRIORITY_COUNTRIES } from '../data/countries';
+import {
+  BrowserPushPermission,
+  disableBrowserPushNotifications,
+  enableBrowserPushNotifications,
+  fetchNotificationServerStatus,
+  getBrowserPushPermission,
+  hasActiveBrowserPushSubscription,
+  ServerPushConfig,
+} from '../lib/pushNotifications';
+
+const MAX_SELECTED_CATEGORIES = 5;
 
 interface AccountPageProps {
   hasPreviousPage: boolean;
@@ -61,7 +75,7 @@ function TagListEditor({
 
   return (
     <div className="space-y-2">
-      <label htmlFor={id} className="block text-xs font-semibold text-primary">
+      <label htmlFor={id} className="block text-sm font-semibold text-primary">
         {label}
       </label>
       <div className="flex gap-2">
@@ -77,33 +91,33 @@ function TagListEditor({
             }
           }}
           placeholder={placeholder}
-          className="min-h-11 flex-1 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-2 text-sm text-ink placeholder:text-ink-muted"
+          className="min-h-12 flex-1 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-base text-ink placeholder:text-ink-muted"
         />
         <button
           type="button"
           onClick={addItem}
-          className="inline-flex min-h-11 items-center gap-1 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-2 text-sm font-semibold text-primary hover:border-primary/40 whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex min-h-12 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-sm font-semibold text-primary hover:border-primary/40 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>Add</span>
         </button>
       </div>
-      <p className="text-xs text-ink-muted">{helperText}</p>
+      <p className="text-sm text-ink-muted">{helperText}</p>
       {items.length > 0 && (
         <ul className="flex flex-wrap gap-2 pt-1">
           {items.map((item) => (
             <li
               key={item}
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-canvas px-2.5 py-1 text-xs font-medium text-primary"
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-canvas px-3 py-1.5 text-sm font-medium text-primary"
             >
               <span>{item}</span>
               <button
                 type="button"
                 onClick={() => removeItem(item)}
                 aria-label={`Remove ${item}`}
-                className="inline-flex h-5 w-5 items-center justify-center rounded text-ink-muted hover:text-primary cursor-pointer"
+                className="inline-flex h-6 w-6 items-center justify-center rounded text-ink-muted hover:text-primary cursor-pointer"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </li>
           ))}
@@ -124,6 +138,8 @@ export function AccountPage({
     profile,
     role,
     updateProfile,
+    updateNotificationPreferences,
+    refreshAccount,
     updatePassword,
     signInWithProvider,
     signOut,
@@ -132,7 +148,7 @@ export function AccountPage({
   // Profile form state
   const [displayName, setDisplayName] = useState('');
   const [country, setCountry] = useState('');
-  const [interests, setInterests] = useState<string[]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [skills, setSkills] = useState<string[]>([]);
   const [professions, setProfessions] = useState<string[]>([]);
   const [preferredLocations, setPreferredLocations] = useState<string[]>([]);
@@ -143,6 +159,21 @@ export function AccountPage({
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileStatus, setProfileStatus] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+
+  // Notification preferences & Chrome Push state
+  const [serverNotifConfig, setServerNotifConfig] = useState<ServerPushConfig>({
+    configured: false,
+    publicKey: null,
+    emailConfigured: false,
+  });
+  const [pushPermission, setPushPermission] = useState<BrowserPushPermission>(() =>
+    getBrowserPushPermission()
+  );
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [savingNotifPrefs, setSavingNotifPrefs] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [notifStatus, setNotifStatus] = useState<string | null>(null);
+  const [notifError, setNotifError] = useState<string | null>(null);
 
   // Password form state
   const [newPassword, setNewPassword] = useState('');
@@ -173,7 +204,27 @@ export function AccountPage({
     if (!profile) return;
     setDisplayName(profile.display_name || '');
     setCountry(profile.country || '');
-    setInterests(Array.isArray(profile.interests) ? profile.interests : []);
+
+    const rawSelected = Array.isArray(profile.selected_categories)
+      ? profile.selected_categories
+      : [];
+    if (rawSelected.length > 0) {
+      setSelectedCategories(rawSelected.slice(0, MAX_SELECTED_CATEGORIES));
+    } else if (Array.isArray(profile.interests) && profile.interests.length > 0) {
+      const mapped = CATEGORIES.filter((cat) =>
+        profile.interests.some(
+          (i) =>
+            i.trim().toLowerCase() === cat.id ||
+            i.trim().toLowerCase() === cat.name.toLowerCase()
+        )
+      )
+        .map((cat) => cat.id)
+        .slice(0, MAX_SELECTED_CATEGORIES);
+      setSelectedCategories(mapped);
+    } else {
+      setSelectedCategories([]);
+    }
+
     setSkills(Array.isArray(profile.skills) ? profile.skills : []);
     setProfessions(
       Array.isArray(profile.professions) ? profile.professions : []
@@ -188,16 +239,44 @@ export function AccountPage({
     setInstitution(profile.institution || '');
   }, [profile]);
 
+  useEffect(() => {
+    let active = true;
+    setPushPermission(getBrowserPushPermission());
+
+    void Promise.all([
+      fetchNotificationServerStatus(),
+      hasActiveBrowserPushSubscription(),
+    ]).then(([cfg, hasSub]) => {
+      if (!active) return;
+      setServerNotifConfig(cfg);
+      setPushSubscribed(hasSub);
+      setPushPermission(getBrowserPushPermission());
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const remainingCountries = ALL_COUNTRIES.filter(
     (c) => !PRIORITY_COUNTRIES.includes(c)
   );
 
-  const toggleInterest = (categoryName: string) => {
-    setInterests((prev) =>
-      prev.includes(categoryName)
-        ? prev.filter((item) => item !== categoryName)
-        : [...prev, categoryName]
-    );
+  const toggleCategorySlug = (slug: string) => {
+    setProfileError(null);
+    setProfileStatus(null);
+    setSelectedCategories((prev) => {
+      if (prev.includes(slug)) {
+        return prev.filter((item) => item !== slug);
+      }
+      if (prev.length >= MAX_SELECTED_CATEGORIES) {
+        setProfileError(
+          `You can select up to ${MAX_SELECTED_CATEGORIES} categories only.`
+        );
+        return prev;
+      }
+      return [...prev, slug];
+    });
   };
 
   const handleProfileSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -211,11 +290,30 @@ export function AccountPage({
       return;
     }
 
+    if (selectedCategories.length === 0) {
+      setProfileError(
+        'Please select at least 1 opportunity category (up to 5) before saving.'
+      );
+      return;
+    }
+
+    if (selectedCategories.length > MAX_SELECTED_CATEGORIES) {
+      setProfileError(
+        `You can select up to ${MAX_SELECTED_CATEGORIES} categories only.`
+      );
+      return;
+    }
+
+    const selectedInterestNames = CATEGORIES.filter((cat) =>
+      selectedCategories.includes(cat.id)
+    ).map((cat) => cat.name);
+
     setSavingProfile(true);
     const res = await updateProfile({
       display_name: cleanName,
       country: country.trim() || null,
-      interests,
+      selected_categories: selectedCategories,
+      interests: selectedInterestNames,
       skills,
       professions,
       preferred_locations: preferredLocations,
@@ -232,7 +330,79 @@ export function AccountPage({
       return;
     }
 
-    setProfileStatus('Your profile changes have been saved.');
+    setProfileStatus(
+      'Your profile and selected categories have been saved. Your opportunity feeds now reflect these choices.'
+    );
+  };
+
+  const emailUpdatesEnabled =
+    profile?.notification_preferences?.email_updates ?? false;
+
+  const handleToggleEmailAlerts = async () => {
+    setNotifError(null);
+    setNotifStatus(null);
+    setSavingNotifPrefs(true);
+    const nextValue = !emailUpdatesEnabled;
+    const res = await updateNotificationPreferences({ email_updates: nextValue });
+    setSavingNotifPrefs(false);
+
+    if (!res.ok) {
+      setNotifError(
+        res.error || 'Could not update email alert preferences right now.'
+      );
+      return;
+    }
+
+    setNotifStatus(
+      nextValue
+        ? serverNotifConfig.emailConfigured
+          ? 'Email alerts are turned on for newly published opportunities in your selected categories.'
+          : 'Email preference saved as on. Note: SMTP email credentials still need to be configured on the server before live emails can send.'
+        : 'Email alerts are turned off. You will not receive opportunity emails.'
+    );
+  };
+
+  const handleEnablePush = async () => {
+    if (!session?.access_token) return;
+    setNotifError(null);
+    setNotifStatus(null);
+    setPushBusy(true);
+    const res = await enableBrowserPushNotifications(session.access_token);
+    setPushPermission(getBrowserPushPermission());
+
+    if (!res.ok) {
+      setPushBusy(false);
+      setNotifError(res.message);
+      return;
+    }
+
+    setPushSubscribed(true);
+    await refreshAccount();
+    setPushBusy(false);
+    setNotifStatus(
+      'Browser push notifications are enabled for newly published opportunities in your selected categories.'
+    );
+  };
+
+  const handleDisablePush = async () => {
+    if (!session?.access_token) return;
+    setNotifError(null);
+    setNotifStatus(null);
+    setPushBusy(true);
+    const res = await disableBrowserPushNotifications(session.access_token);
+
+    if (!res.ok) {
+      setPushBusy(false);
+      setNotifError(
+        res.error || 'Could not turn off push notifications right now.'
+      );
+      return;
+    }
+
+    setPushSubscribed(false);
+    await refreshAccount();
+    setPushBusy(false);
+    setNotifStatus('Browser push notifications have been turned off.');
   };
 
   const handlePasswordChange = async (e: FormEvent<HTMLFormElement>) => {
@@ -447,17 +617,17 @@ export function AccountPage({
               <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
             </div>
 
-            <div className="space-y-2 max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+            <div className="space-y-2.5 max-w-2xl">
+              <p className="text-sm font-semibold uppercase tracking-widest text-[#FCA311]">
                 Account Settings
               </p>
               <h1 className="font-display text-3xl font-extrabold text-white sm:text-4xl">
                 Profile &amp; account
               </h1>
-              <p className="text-sm text-slate-200">
-                Update your details at any time. OpportunityForUs is open to
-                everyone—education details and CVs are strictly optional and
-                never required.
+              <p className="text-base leading-relaxed text-slate-200">
+                Choose your 1 to 5 opportunity categories, manage email or Chrome
+                push notifications, and update your details anytime. Education
+                fields remain strictly optional.
               </p>
             </div>
           </div>
@@ -471,12 +641,12 @@ export function AccountPage({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
               <div className="flex items-center gap-2 text-primary">
                 <User className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <h2 className="font-sans text-lg font-semibold">
+                <h2 className="font-sans text-xl font-semibold">
                   Your profile
                 </h2>
               </div>
-              <p className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              <p className="inline-flex items-center gap-1.5 text-sm font-bold text-primary">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-verified" aria-hidden="true" />
                 <span>Verified email: {user?.email}</span>
               </p>
             </div>
@@ -486,7 +656,7 @@ export function AccountPage({
                 <div className="space-y-1.5">
                   <label
                     htmlFor="profile-name"
-                    className="block text-xs font-semibold text-primary"
+                    className="block text-sm font-semibold text-primary"
                   >
                     Full name
                   </label>
@@ -498,14 +668,14 @@ export function AccountPage({
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Your name"
-                    className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-2 text-sm text-ink"
+                    className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-base text-ink"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <label
                     htmlFor="profile-country"
-                    className="block text-xs font-semibold text-primary"
+                    className="block text-sm font-semibold text-primary"
                   >
                     Country
                   </label>
@@ -513,7 +683,7 @@ export function AccountPage({
                     id="profile-country"
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
-                    className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-2 text-sm text-ink"
+                    className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-base text-ink"
                   >
                     <option value="">Choose a country</option>
                     <optgroup label="Common regions">
@@ -534,28 +704,43 @@ export function AccountPage({
                 </div>
               </div>
 
-              {/* Interests */}
-              <fieldset className="space-y-2.5">
-                <legend className="text-xs font-semibold text-primary">
-                  Interests (choose any that apply)
-                </legend>
-                <div className="grid gap-2 sm:grid-cols-2">
+              {/* Personalised Opportunity Categories (1 to 5 max) */}
+              <fieldset className="space-y-3 border-t border-hairline pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <legend className="text-base font-bold text-primary">
+                    Selected opportunity categories (1 to 5 maximum)
+                  </legend>
+                  <span className="inline-flex min-h-9 items-center rounded-[var(--radius-control)] border border-hairline bg-canvas px-3 py-1 text-sm font-bold text-primary">
+                    {selectedCategories.length} of {MAX_SELECTED_CATEGORIES} selected
+                  </span>
+                </div>
+                <p className="text-sm leading-relaxed text-ink-muted">
+                  You will only see published opportunities, search matches, and
+                  alerts within the categories selected here.
+                </p>
+                <div className="grid gap-2.5 sm:grid-cols-2">
                   {CATEGORIES.map((category) => {
-                    const checked = interests.includes(category.name);
+                    const checked = selectedCategories.includes(category.id);
+                    const disabled =
+                      !checked &&
+                      selectedCategories.length >= MAX_SELECTED_CATEGORIES;
                     return (
                       <label
                         key={category.id}
-                        className={`flex min-h-11 items-center gap-2.5 rounded-[var(--radius-control)] border px-3 py-2 text-sm cursor-pointer ${
+                        className={`flex min-h-12 items-center gap-3 rounded-[var(--radius-control)] border px-3.5 py-2.5 text-base ${
                           checked
-                            ? 'border-primary/45 bg-surface-white font-medium text-primary'
-                            : 'border-hairline bg-canvas text-ink hover:border-primary/30'
+                            ? 'border-primary bg-surface-white font-semibold text-primary cursor-pointer'
+                            : disabled
+                              ? 'border-hairline bg-canvas/60 text-ink-muted opacity-55 cursor-not-allowed'
+                              : 'border-hairline bg-canvas text-ink hover:border-primary/40 cursor-pointer'
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={checked}
-                          onChange={() => toggleInterest(category.name)}
-                          className="h-4 w-4 accent-primary"
+                          disabled={disabled}
+                          onChange={() => toggleCategorySlug(category.id)}
+                          className="h-5 w-5 shrink-0 accent-primary"
                         />
                         <span>{category.name}</span>
                       </label>
@@ -597,10 +782,10 @@ export function AccountPage({
               {/* Strictly Optional Education Section */}
               <fieldset className="space-y-4 border-t border-hairline pt-5">
                 <div className="space-y-1">
-                  <legend className="text-sm font-semibold text-primary">
+                  <legend className="text-base font-semibold text-primary">
                     Education details (optional)
                   </legend>
-                  <p className="text-xs text-ink-muted">
+                  <p className="text-sm leading-relaxed text-ink-muted">
                     Leave all three blank if you prefer. These fields are never
                     required to use OpportunityForUs or save opportunities.
                   </p>
@@ -610,7 +795,7 @@ export function AccountPage({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="profile-education-level"
-                      className="block text-xs font-semibold text-primary"
+                      className="block text-sm font-semibold text-primary"
                     >
                       Level (optional)
                     </label>
@@ -621,14 +806,14 @@ export function AccountPage({
                       value={educationLevel}
                       onChange={(e) => setEducationLevel(e.target.value)}
                       placeholder="e.g. Vocational, Secondary"
-                      className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
+                      className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted"
                     />
                   </div>
 
                   <div className="space-y-1.5">
                     <label
                       htmlFor="profile-field-study"
-                      className="block text-xs font-semibold text-primary"
+                      className="block text-sm font-semibold text-primary"
                     >
                       Field of study (optional)
                     </label>
@@ -639,14 +824,14 @@ export function AccountPage({
                       value={fieldOfStudy}
                       onChange={(e) => setFieldOfStudy(e.target.value)}
                       placeholder="e.g. Agriculture, Design"
-                      className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
+                      className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted"
                     />
                   </div>
 
                   <div className="space-y-1.5">
                     <label
                       htmlFor="profile-institution"
-                      className="block text-xs font-semibold text-primary"
+                      className="block text-sm font-semibold text-primary"
                     >
                       School or centre (optional)
                     </label>
@@ -657,7 +842,7 @@ export function AccountPage({
                       value={institution}
                       onChange={(e) => setInstitution(e.target.value)}
                       placeholder="Leave blank if none"
-                      className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
+                      className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted"
                     />
                   </div>
                 </div>
@@ -666,7 +851,7 @@ export function AccountPage({
               {profileError && (
                 <p
                   role="alert"
-                  className="rounded-[var(--radius-control)] border border-primary/40 bg-canvas p-3 text-sm font-medium text-primary"
+                  className="rounded-[var(--radius-control)] border border-primary/40 bg-canvas p-4 text-sm font-medium text-primary"
                 >
                   {profileError}
                 </p>
@@ -674,7 +859,7 @@ export function AccountPage({
               {profileStatus && (
                 <p
                   role="status"
-                  className="rounded-[var(--radius-control)] border border-verified/35 bg-verified-surface p-3 text-sm font-medium text-primary"
+                  className="rounded-[var(--radius-control)] border border-verified/35 bg-verified-surface p-4 text-sm font-medium text-primary"
                 >
                   {profileStatus}
                 </p>
@@ -684,7 +869,7 @@ export function AccountPage({
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
+                  className="inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] bg-accent px-6 py-3 text-base font-bold text-ink hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
                 >
                   {savingProfile ? 'Saving profile...' : 'Save profile'}
                 </button>
@@ -694,7 +879,7 @@ export function AccountPage({
                     e.preventDefault();
                     onNavigate('/dashboard');
                   }}
-                  className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-sm font-semibold text-primary hover:border-primary/40"
+                  className="inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white px-5 py-3 text-base font-semibold text-primary hover:border-primary/40"
                 >
                   Back to Dashboard
                 </a>
@@ -702,12 +887,161 @@ export function AccountPage({
             </form>
           </section>
 
-          {/* Right Column: Password & Session, Data Export, Delete Account */}
+          {/* Right Column: Notifications, Password & Session, Data Export, Delete Account */}
           <aside className="lg:col-span-4 space-y-6">
+            {/* Notification Preferences */}
+            <section
+              id="notifications"
+              className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-5"
+            >
+              <div className="flex items-center gap-2 text-primary border-b border-hairline pb-3">
+                <Bell className="h-5 w-5 shrink-0 text-[#FCA311]" aria-hidden="true" />
+                <h2 className="font-sans text-xl font-semibold">
+                  Notifications
+                </h2>
+              </div>
+
+              <p className="text-sm leading-relaxed text-ink-muted">
+                Get notified when a new published opportunity matches your
+                selected categories.
+              </p>
+
+              {/* Email notifications */}
+              <div className="rounded-[var(--radius-control)] border border-hairline bg-surface-white p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 text-primary font-semibold text-base">
+                      <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Email alerts</span>
+                    </div>
+                    <p className="text-sm leading-relaxed text-ink-muted">
+                      Receive an email with title, summary, deadline, and direct
+                      link when matching opportunities are published.
+                    </p>
+                  </div>
+                </div>
+
+                {!serverNotifConfig.emailConfigured && (
+                  <p className="rounded-[var(--radius-control)] border border-amber-200 bg-amber-50 p-2.5 text-xs leading-relaxed text-amber-950">
+                    Server SMTP email delivery is not configured yet. Your
+                    preference is saved and will take effect once configured.
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  disabled={savingNotifPrefs}
+                  onClick={() => void handleToggleEmailAlerts()}
+                  className={`inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] px-4 py-2.5 text-sm font-bold cursor-pointer disabled:opacity-50 ${
+                    emailUpdatesEnabled
+                      ? 'border border-primary bg-primary text-white hover:bg-primary-hover'
+                      : 'bg-accent text-ink hover:bg-accent-hover'
+                  }`}
+                >
+                  {savingNotifPrefs
+                    ? 'Updating...'
+                    : emailUpdatesEnabled
+                      ? 'Email alerts: On (tap to disable)'
+                      : 'Enable email alerts'}
+                </button>
+              </div>
+
+              {/* Chrome / Browser push notifications */}
+              <div className="rounded-[var(--radius-control)] border border-hairline bg-surface-white p-4 space-y-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-primary font-semibold text-base">
+                    {pushSubscribed ? (
+                      <Bell className="h-4 w-4 shrink-0 text-verified" aria-hidden="true" />
+                    ) : (
+                      <BellOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>Browser push alerts</span>
+                  </div>
+                  <p className="text-sm leading-relaxed text-ink-muted">
+                    Receive clickable alerts in Chrome or supported browsers
+                    when new matching opportunities go live.
+                  </p>
+                </div>
+
+                {pushPermission === 'unsupported' ? (
+                  <p className="rounded-[var(--radius-control)] border border-hairline bg-canvas p-3 text-sm text-ink-muted">
+                    Browser push notifications are not supported in this browser.
+                    Try Chrome, Edge, or Firefox on desktop or Android.
+                  </p>
+                ) : (
+                  <>
+                    {!serverNotifConfig.configured && (
+                      <p className="rounded-[var(--radius-control)] border border-amber-200 bg-amber-50 p-2.5 text-xs leading-relaxed text-amber-950">
+                        Browser push VAPID keys are not configured on the server
+                        yet, so subscriptions cannot be activated yet.
+                      </p>
+                    )}
+
+                    {pushPermission === 'denied' && (
+                      <p className="rounded-[var(--radius-control)] border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+                        Notifications are currently blocked for this site in your
+                        browser settings. Allow notifications in Chrome site
+                        settings and try again.
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      {!pushSubscribed ? (
+                        <button
+                          type="button"
+                          disabled={pushBusy || !serverNotifConfig.configured}
+                          onClick={() => void handleEnablePush()}
+                          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>
+                            {pushBusy
+                              ? 'Checking permission...'
+                              : 'Enable browser notifications'}
+                          </span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={pushBusy}
+                          onClick={() => void handleDisablePush()}
+                          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-canvas px-4 py-2.5 text-sm font-semibold text-primary hover:border-primary/40 disabled:opacity-50 cursor-pointer"
+                        >
+                          <BellOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>
+                            {pushBusy
+                              ? 'Turning off...'
+                              : 'Disable browser notifications'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {notifError && (
+                <p
+                  role="alert"
+                  className="rounded-[var(--radius-control)] border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-900"
+                >
+                  {notifError}
+                </p>
+              )}
+              {notifStatus && (
+                <p
+                  role="status"
+                  className="rounded-[var(--radius-control)] border border-verified/35 bg-verified-surface p-3 text-sm font-medium text-primary"
+                >
+                  {notifStatus}
+                </p>
+              )}
+            </section>
+
             <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-5">
               <div className="flex items-center gap-2 text-primary border-b border-hairline pb-3">
                 <Shield className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <h2 className="font-sans text-lg font-semibold">
+                <h2 className="font-sans text-xl font-semibold">
                   Password &amp; session
                 </h2>
               </div>

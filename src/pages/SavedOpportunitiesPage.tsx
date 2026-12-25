@@ -18,7 +18,13 @@ export function SavedOpportunitiesPage({
   onBack,
   onNavigate,
 }: SavedOpportunitiesPageProps) {
-  const { savedItems, loading, error, refreshSaved } = useSaved();
+  const {
+    savedItems,
+    hiddenOutsideCategoriesCount,
+    loading,
+    error,
+    refreshSaved,
+  } = useSaved();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -38,18 +44,18 @@ export function SavedOpportunitiesPage({
 
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+                <p className="text-sm font-semibold uppercase tracking-widest text-[#FCA311]">
                   Private Bookmarks
                 </p>
                 <h1 className="font-display text-3xl font-extrabold text-white sm:text-4xl">
                   Saved opportunities
                 </h1>
-                <p className="max-w-2xl text-sm text-slate-200">
+                <p className="max-w-2xl text-base text-slate-200">
                   Only you can see this list. Keep track of opportunities you
                   want to review or apply to on their official sites.
                 </p>
               </div>
-              <p className="inline-flex items-center rounded-[var(--radius-control)] border border-white/20 bg-white/10 px-3.5 py-2 text-sm font-bold text-[#FCA311] tabular-nums whitespace-nowrap">
+              <p className="inline-flex items-center rounded-[var(--radius-control)] border border-white/20 bg-white/10 px-4 py-2 text-base font-bold text-[#FCA311] tabular-nums whitespace-nowrap">
                 {savedItems.length}{' '}
                 {savedItems.length === 1 ? 'saved item' : 'saved items'}
               </p>
@@ -58,10 +64,30 @@ export function SavedOpportunitiesPage({
         </section>
 
         <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-6">
+          {hiddenOutsideCategoriesCount > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-hairline bg-card px-4 py-3.5 text-sm text-ink">
+              <span>
+                {hiddenOutsideCategoriesCount}{' '}
+                {hiddenOutsideCategoriesCount === 1
+                  ? 'saved opportunity belongs'
+                  : 'saved opportunities belong'}{' '}
+                to categories outside your current selection and remain safely
+                stored in your account.
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigate('/account')}
+                className="inline-flex min-h-10 items-center font-semibold text-primary underline underline-offset-4 cursor-pointer"
+              >
+                Manage categories
+              </button>
+            </div>
+          )}
+
           {statusMessage && (
             <p
               role="status"
-              className="rounded-[var(--radius-control)] border border-verified/35 bg-verified-surface px-4 py-3 text-sm font-medium text-primary"
+              className="rounded-[var(--radius-control)] border border-verified/35 bg-verified-surface px-4 py-3 text-base font-medium text-primary"
             >
               {statusMessage}
             </p>
@@ -70,7 +96,7 @@ export function SavedOpportunitiesPage({
           {(error || actionError) && (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-primary/40 bg-card px-4 py-3 text-sm text-primary"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-primary/40 bg-card px-4 py-3 text-base text-primary"
             >
               <span>{actionError || error}</span>
               {error && (
@@ -91,11 +117,11 @@ export function SavedOpportunitiesPage({
             <section className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 sm:p-10 space-y-4">
               <div className="flex items-center gap-2.5 text-primary">
                 <Bookmark className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <h2 className="font-sans text-lg font-semibold">
+                <h2 className="font-sans text-xl font-semibold">
                   No saved opportunities yet
                 </h2>
               </div>
-              <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
+              <p className="max-w-xl text-base leading-relaxed text-ink-muted">
                 Tap the Save button on any opportunity row or detail page to keep
                 it here and track its deadline from your dashboard.
               </p>
@@ -106,7 +132,7 @@ export function SavedOpportunitiesPage({
                     e.preventDefault();
                     onNavigate('/explore');
                   }}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-6 py-3 text-base font-bold text-ink hover:bg-accent-hover"
                 >
                   <span>Explore Opportunities</span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -117,14 +143,14 @@ export function SavedOpportunitiesPage({
                     e.preventDefault();
                     onNavigate('/dashboard');
                   }}
-                  className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-sm font-semibold text-primary hover:border-primary/40"
+                  className="inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white px-5 py-3 text-base font-semibold text-primary hover:border-primary/40"
                 >
                   Go to Dashboard
                 </a>
               </div>
             </section>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               {savedItems.map(({ saved_at, opportunity }) => (
                 <OpportunityCard
                   key={opportunity.id}

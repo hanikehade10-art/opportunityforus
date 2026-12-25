@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   OpportunitySummary,
-  formatShortDate,
   getDefaultOpportunityImage,
 } from '../types/opportunity';
 import {
@@ -88,9 +87,9 @@ export function OpportunityCard({
         )}
       </a>
 
-      {/* Right Content: Title (<= 3 lines), Organisation & Category, Posted Date, Badges, Actions */}
-      <div className="min-w-0 flex-1 flex flex-col gap-1.5">
-        <HeadingTag className="font-display text-[15px] sm:text-base font-bold leading-snug text-[#0B1F44]">
+      {/* Right Content: Title (<= 3 lines), Organisation & Category, Badges, Actions */}
+      <div className="min-w-0 flex-1 flex flex-col gap-2">
+        <HeadingTag className="font-display text-base sm:text-[17px] font-bold leading-snug text-[#0B1F44]">
           <a
             href={href}
             onClick={(e) => {
@@ -103,7 +102,7 @@ export function OpportunityCard({
           </a>
         </HeadingTag>
 
-        <div className="space-y-0.5 text-xs text-ink-muted">
+        <div className="space-y-1 text-sm text-ink-muted">
           <p className="truncate font-medium">
             {opportunity.organisation?.name ? (
               <>
@@ -117,12 +116,9 @@ export function OpportunityCard({
               {opportunity.category?.name ?? 'General'}
             </span>
           </p>
-          <p className="text-[11px] text-ink-muted">
-            {opportunity.published_at
-              ? `Posted ${formatShortDate(opportunity.published_at)}`
-              : 'Unpublished draft'}
-            {footerNote ? ` · ${footerNote}` : ''}
-          </p>
+          {footerNote && (
+            <p className="text-xs sm:text-sm text-ink-muted">{footerNote}</p>
+          )}
         </div>
 
         <div className="pt-0.5">

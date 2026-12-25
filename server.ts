@@ -19,9 +19,18 @@ import {
 import {
   loginWithPasswordServer,
   requestPasswordResetServer,
+  resolveOptionalViewer,
   signUpWithConsent,
   verifyAuthenticatedAccount,
 } from './server/authApi';
+import {
+  confirmUnsubscribeToken,
+  getNotificationServiceStatus,
+  previewUnsubscribeToken,
+  removePushSubscription,
+  savePushSubscription,
+  updateNotificationPreferences,
+} from './server/notificationsApi';
 import { prepareContactSubmission } from './server/contactApi';
 import {
   enforceRouteRateLimit,
@@ -121,6 +130,7 @@ const PRIVATE_PATH_PREFIXES = [
   '/reset-password',
   '/verify-email',
   '/auth',
+  '/unsubscribe',
 ];
 
 function normalizePathname(rawPath: string): string {
@@ -152,9 +162,9 @@ const PUBLIC_PAGE_META: Record<
     canonicalPath: '/explore',
   },
   '/categories': {
-    title: 'All 13 Categories — OpportunityForUs (OFU)',
+    title: 'Explore Categories — OpportunityForUs (OFU)',
     description:
-      'Browse all 13 opportunity categories on OpportunityForUs—including scholarships, grants, jobs, hackathons, competitions, skilled trades, and agriculture.',
+      'Browse opportunity categories on OpportunityForUs—including scholarships, grants, jobs, hackathons, competitions, skilled trades, and agriculture.',
     canonicalPath: '/categories',
   },
   '/about': {
@@ -383,10 +393,14 @@ async function startServer() {
     }
   });
 
-  // Homepage Featured & Latest published highlights
-  app.get('/api/opportunities/highlights', async (_req: Request, res: Response) => {
+  // Homepage Featured & Latest published highlights (filtered per user selected_categories when signed in)
+  app.get('/api/opportunities/highlights', async (req: Request, res: Response) => {
     try {
-      const data = await queryHomepageHighlights();
+      const viewer = await resolveOptionalViewer(req);
+      if (viewer) {
+        res.setHeader('Cache-Control', 'private, no-store');
+      }
+      const data = await queryHomepageHighlights(viewer);
       res.json(data);
     } catch {
       res.status(503).json({
@@ -395,31 +409,38 @@ async function startServer() {
     }
   });
 
-  // Explore directory: search, filters, sorting, pagination
+  // Explore directory: search, filters, sorting, pagination (filtered per user selected_categories when signed in)
   app.get('/api/opportunities', async (req: Request, res: Response) => {
     try {
-      const data = await queryExploreOpportunities({
-        q: typeof req.query.q === 'string' ? req.query.q : undefined,
-        category:
-          typeof req.query.category === 'string' ? req.query.category : undefined,
-        tag: typeof req.query.tag === 'string' ? req.query.tag : undefined,
-        country:
-          typeof req.query.country === 'string' ? req.query.country : undefined,
-        location:
-          typeof req.query.location === 'string' ? req.query.location : undefined,
-        format: typeof req.query.format === 'string' ? req.query.format : undefined,
-        funding:
-          typeof req.query.funding === 'string' ? req.query.funding : undefined,
-        deadline:
-          typeof req.query.deadline === 'string' ? req.query.deadline : undefined,
-        sort: typeof req.query.sort === 'string' ? req.query.sort : undefined,
-        page:
-          typeof req.query.page === 'string' ? Number(req.query.page) : undefined,
-        pageSize:
-          typeof req.query.pageSize === 'string'
-            ? Number(req.query.pageSize)
-            : undefined,
-      });
+      const viewer = await resolveOptionalViewer(req);
+      if (viewer) {
+        res.setHeader('Cache-Control', 'private, no-store');
+      }
+      const data = await queryExploreOpportunities(
+        {
+          q: typeof req.query.q === 'string' ? req.query.q : undefined,
+          category:
+            typeof req.query.category === 'string' ? req.query.category : undefined,
+          tag: typeof req.query.tag === 'string' ? req.query.tag : undefined,
+          country:
+            typeof req.query.country === 'string' ? req.query.country : undefined,
+          location:
+            typeof req.query.location === 'string' ? req.query.location : undefined,
+          format: typeof req.query.format === 'string' ? req.query.format : undefined,
+          funding:
+            typeof req.query.funding === 'string' ? req.query.funding : undefined,
+          deadline:
+            typeof req.query.deadline === 'string' ? req.query.deadline : undefined,
+          sort: typeof req.query.sort === 'string' ? req.query.sort : undefined,
+          page:
+            typeof req.query.page === 'string' ? Number(req.query.page) : undefined,
+          pageSize:
+            typeof req.query.pageSize === 'string'
+              ? Number(req.query.pageSize)
+              : undefined,
+        },
+        viewer
+      );
       res.json(data);
     } catch {
       res.status(503).json({
@@ -428,16 +449,20 @@ async function startServer() {
     }
   });
 
-  // Single published opportunity by slug
+  // Single published opportunity by slug (enforces selected_categories when signed in)
   app.get('/api/opportunities/:slug', async (req: Request, res: Response) => {
     try {
+      const viewer = await resolveOptionalViewer(req);
+      if (viewer) {
+        res.setHeader('Cache-Control', 'private, no-store');
+      }
       const slug = Array.isArray(req.params.slug)
         ? req.params.slug[0]
         : req.params.slug;
-      const item = await queryOpportunityBySlug(slug ?? '');
+      const item = await queryOpportunityBySlug(slug ?? '', viewer);
       if (!item) {
         res.status(404).json({
-          error: 'This opportunity could not be found or is no longer published.',
+          error: 'This opportunity could not be found or is no longer available.',
         });
         return;
       }
@@ -827,6 +852,110 @@ async function startServer() {
   });
 
   // =========================================================================
+  // Email & Chrome Push Notification Preferences, Subscriptions & Unsubscribe
+  // =========================================================================
+  app.get('/api/notifications/push/config', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const status = getNotificationServiceStatus();
+    res.json({
+      configured: status.pushConfigured,
+      publicKey: status.vapidPublicKey,
+      emailConfigured: status.emailConfigured,
+    });
+  });
+
+  app.patch('/api/notifications/preferences', async (req: Request, res: Response) => {
+    try {
+      const result = await updateNotificationPreferences(req);
+      if (!result.ok) {
+        res.status(result.status).json({
+          code: result.code,
+          error: result.message,
+        });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(result.data);
+    } catch {
+      res.status(503).json({
+        code: 'PREFERENCES_SAVE_FAILED',
+        error: 'Unable to update your notification settings right now.',
+      });
+    }
+  });
+
+  app.post('/api/notifications/push/subscribe', async (req: Request, res: Response) => {
+    try {
+      const result = await savePushSubscription(req);
+      if (!result.ok) {
+        res.status(result.status).json({
+          code: result.code,
+          error: result.message,
+        });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(201).json(result.data);
+    } catch {
+      res.status(503).json({
+        code: 'PUSH_SAVE_FAILED',
+        error: 'Could not enable push notifications right now.',
+      });
+    }
+  });
+
+  app.delete('/api/notifications/push/subscribe', async (req: Request, res: Response) => {
+    try {
+      const result = await removePushSubscription(req);
+      if (!result.ok) {
+        res.status(result.status).json({
+          code: result.code,
+          error: result.message,
+        });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(result.data);
+    } catch {
+      res.status(503).json({
+        code: 'PUSH_DELETE_FAILED',
+        error: 'Could not disable push notifications right now.',
+      });
+    }
+  });
+
+  app.get('/api/notifications/unsubscribe', async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = typeof req.query.token === 'string' ? req.query.token : '';
+    const preview = await previewUnsubscribeToken(token);
+    res.json(preview);
+  });
+
+  app.post('/api/notifications/unsubscribe', async (req: Request, res: Response) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      const token =
+        typeof (req.body as { token?: unknown } | undefined)?.token === 'string'
+          ? (req.body as { token: string }).token
+          : '';
+      const result = await confirmUnsubscribeToken(token);
+      if (!result.ok) {
+        res.status(result.status).json({
+          code: result.code,
+          error: result.message,
+        });
+        return;
+      }
+      res.json(result.data);
+    } catch {
+      res.status(503).json({
+        code: 'UNSUBSCRIBE_FAILED',
+        error: 'Could not update your email preferences right now.',
+      });
+    }
+  });
+
+  // =========================================================================
   // Admin & Moderation API (permanent noindex + no-store + server role checks)
   // =========================================================================
   app.use('/api/admin', (_req: Request, res: Response, next) => {
@@ -1053,6 +1182,23 @@ async function startServer() {
     }
   });
 
+  // Service worker for Chrome / Browser Web Push notifications (served at root scope without stale cache)
+  app.get('/sw.js', (_req: Request, res: Response) => {
+    const swPath = isProduction
+      ? path.resolve(__dirname, 'dist', 'sw.js')
+      : path.resolve(__dirname, 'public', 'sw.js');
+    const fallbackSwPath = path.resolve(__dirname, 'public', 'sw.js');
+    const resolvedSw = fs.existsSync(swPath) ? swPath : fallbackSwPath;
+    if (!fs.existsSync(resolvedSw)) {
+      res.status(404).send('Service worker not found');
+      return;
+    }
+    res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Service-Worker-Allowed', '/');
+    res.send(fs.readFileSync(resolvedSw, 'utf-8'));
+  });
+
   // Dynamic robots.txt controlled by SITE_INDEXING (default: Disallow: /)
   app.get('/robots.txt', (_req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -1085,6 +1231,7 @@ async function startServer() {
         'Disallow: /forgot-password',
         'Disallow: /reset-password',
         'Disallow: /verify-email',
+        'Disallow: /unsubscribe',
         'Disallow: /auth/',
         '',
         'Sitemap: https://opportunityforus.tech/sitemap.xml',

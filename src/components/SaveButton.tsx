@@ -76,8 +76,8 @@ export function SaveButton({
 
   const baseClass =
     variant === 'detail'
-      ? 'inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60'
-      : 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] px-3 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60';
+      ? 'inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] px-5 py-2.5 text-base font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60'
+      : 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] px-3.5 py-2 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60';
 
   const stateClass = saved
     ? 'border border-verified/45 bg-verified-surface text-primary hover:bg-verified-surface/80'

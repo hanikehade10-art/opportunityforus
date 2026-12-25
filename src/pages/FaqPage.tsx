@@ -70,9 +70,9 @@ export function FaqPage({ hasPreviousPage, onBack, onNavigate }: FaqPageProps) {
                   id={panelId}
                   role="region"
                   aria-labelledby={buttonId}
-                  className="border-t border-hairline px-5 pb-4 pt-3 text-sm leading-relaxed text-ink sm:text-base"
+                  className="border-t border-hairline px-5 pb-5 pt-3.5 text-base leading-relaxed text-ink"
                 >
-                  <p className="mb-1.5 text-xs font-semibold text-primary">
+                  <p className="mb-2 text-sm font-semibold text-[#4B6CB7]">
                     {item.category}
                   </p>
                   <p>{item.answer}</p>
@@ -83,11 +83,11 @@ export function FaqPage({ hasPreviousPage, onBack, onNavigate }: FaqPageProps) {
         })}
       </section>
 
-      <section className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-3">
+      <section className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-3.5">
         <h2 className="text-xl font-semibold text-primary">
           Still have a question?
         </h2>
-        <p className="text-sm leading-relaxed text-ink-muted">
+        <p className="text-base leading-relaxed text-ink-muted">
           If you did not find your answer above, reach out anytime at{' '}
           <a
             href="mailto:hello.opportunityforus@gmail.com"
@@ -104,7 +104,7 @@ export function FaqPage({ hasPreviousPage, onBack, onNavigate }: FaqPageProps) {
               e.preventDefault();
               onNavigate('/contact');
             }}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-6 py-3 text-base font-bold text-ink hover:bg-accent-hover"
           >
             <span>Go to Contact</span>
             <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -115,7 +115,7 @@ export function FaqPage({ hasPreviousPage, onBack, onNavigate }: FaqPageProps) {
               e.preventDefault();
               onNavigate('/for-organisations');
             }}
-            className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-primary px-5 py-2.5 text-sm font-semibold text-surface-white hover:bg-primary-hover"
+            className="inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] bg-primary px-6 py-3 text-base font-semibold text-surface-white hover:bg-primary-hover"
           >
             For Organisations
           </a>

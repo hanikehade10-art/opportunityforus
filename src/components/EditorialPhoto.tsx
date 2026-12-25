@@ -160,16 +160,31 @@ const PHOTO_BENTO_ITEMS = [
 
 export function CategoryPhotoBento({
   onNavigate,
+  allowedCategorySlugs = null,
 }: {
   onNavigate: (path: string) => void;
+  allowedCategorySlugs?: string[] | null;
 }) {
+  const visibleItems =
+    allowedCategorySlugs !== null
+      ? PHOTO_BENTO_ITEMS.filter((item) =>
+          allowedCategorySlugs.includes(item.categorySlug)
+        )
+      : PHOTO_BENTO_ITEMS;
+
+  if (visibleItems.length === 0) {
+    return null;
+  }
+
   return (
     <div
       aria-label="Opportunity highlights by field"
       className="grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-12"
     >
-      {PHOTO_BENTO_ITEMS.map((item) => {
+      {visibleItems.map((item) => {
         const Icon = item.Icon;
+        const spanClass =
+          allowedCategorySlugs !== null ? 'lg:col-span-6' : item.colSpan;
         return (
           <button
             key={item.id}
@@ -177,7 +192,7 @@ export function CategoryPhotoBento({
             onClick={() =>
               onNavigate(`/explore?category=${encodeURIComponent(item.categorySlug)}`)
             }
-            className={`${item.colSpan} ${item.aspect} group relative overflow-hidden rounded-2xl border border-hairline bg-[#0B1F44] text-left cursor-pointer shadow-[0_8px_24px_-16px_rgba(11,31,68,0.28)] hover:border-[#4B6CB7]`}
+            className={`${spanClass} ${item.aspect} group relative overflow-hidden rounded-2xl border border-hairline bg-[#0B1F44] text-left cursor-pointer shadow-[0_8px_24px_-16px_rgba(11,31,68,0.28)] hover:border-[#4B6CB7]`}
           >
             <EditorialPhoto
               src={item.photo.src}
@@ -205,13 +220,13 @@ export function CategoryPhotoBento({
               </div>
 
               <div className="space-y-1.5 pt-16 sm:pt-20">
-                <p className="text-xs font-semibold text-[#FCA311]">
+                <p className="text-sm font-semibold text-[#FCA311]">
                   {item.kicker}
                 </p>
                 <h3 className="font-display text-lg font-extrabold leading-snug text-white sm:text-xl">
                   {item.title}
                 </h3>
-                <p className="text-xs leading-relaxed text-slate-200 sm:text-sm">
+                <p className="text-sm leading-relaxed text-slate-200">
                   {item.meta}
                 </p>
               </div>

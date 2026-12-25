@@ -102,6 +102,8 @@ export interface ExploreResponse {
   tags: TagRecord[];
   countries: string[];
   fundingTypes: string[];
+  restrictedToSelectedCategories?: boolean;
+  selectedCategories?: string[];
 }
 
 export interface HighlightsStats {
@@ -116,6 +118,8 @@ export interface HighlightsResponse {
   latest: OpportunitySummary[];
   categories: CategoryRecord[];
   stats?: HighlightsStats;
+  restrictedToSelectedCategories?: boolean;
+  selectedCategories?: string[];
 }
 
 export interface SavedOpportunityItem {
@@ -134,6 +138,8 @@ export interface DashboardResponse {
   latest: OpportunitySummary[];
   categories: CategoryRecord[];
   totalPublishedCount: number;
+  selectedCategories?: string[];
+  hiddenSavedCount?: number;
 }
 
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;

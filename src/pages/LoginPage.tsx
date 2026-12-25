@@ -86,14 +86,14 @@ export function LoginPage({
               <p className="font-display text-xl font-bold leading-snug text-white">
                 Pick up right where you left off.
               </p>
-              <p className="text-sm leading-relaxed text-slate-200">
+              <p className="text-base leading-relaxed text-slate-200">
                 Save listings, track real opening and closing dates, and manage
                 your preferences from one focused dashboard.
               </p>
             </div>
           </div>
 
-          <ul className="mt-8 hidden space-y-3 border-t border-white/15 pt-5 text-xs text-slate-200 lg:block">
+          <ul className="mt-8 hidden space-y-3 border-t border-white/15 pt-5 text-sm text-slate-200 lg:block">
             <li className="flex items-start gap-2.5">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FCA311]" aria-hidden="true" />
               <span>Always free to browse and save opportunities.</span>
@@ -118,7 +118,7 @@ export function LoginPage({
                 Log in
               </h1>
             </div>
-            <p className="text-sm leading-relaxed text-ink-muted">
+            <p className="text-base leading-relaxed text-ink-muted">
               Sign in to access your verified dashboard and saved opportunities.
             </p>
           </header>
@@ -162,10 +162,10 @@ export function LoginPage({
           />
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="login-email"
-                className="block text-xs font-semibold text-primary"
+                className="block text-sm font-semibold text-primary"
               >
                 Email address
               </label>
@@ -177,15 +177,15 @@ export function LoginPage({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-canvas px-3.5 py-2 text-sm text-ink placeholder:text-ink-muted focus:bg-white"
+                className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-canvas px-4 py-2.5 text-base text-ink placeholder:text-ink-muted focus:bg-white"
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="login-password"
-                  className="block text-xs font-semibold text-primary"
+                  className="block text-sm font-semibold text-primary"
                 >
                   Password
                 </label>
@@ -195,7 +195,7 @@ export function LoginPage({
                     e.preventDefault();
                     onNavigate('/forgot-password');
                   }}
-                  className="text-xs font-semibold text-[#4B6CB7] hover:text-primary underline underline-offset-4"
+                  className="inline-flex min-h-9 items-center text-sm font-semibold text-[#4B6CB7] hover:text-primary underline underline-offset-4"
                 >
                   Forgot password?
                 </a>
@@ -209,13 +209,13 @@ export function LoginPage({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Your password"
-                  className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-canvas pl-3.5 pr-11 py-2 text-sm text-ink placeholder:text-ink-muted focus:bg-white"
+                  className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-canvas pl-4 pr-12 py-2.5 text-base text-ink placeholder:text-ink-muted focus:bg-white"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded text-ink-muted hover:text-primary cursor-pointer"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-10 w-10 items-center justify-center rounded text-ink-muted hover:text-primary cursor-pointer"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -229,7 +229,7 @@ export function LoginPage({
             {errorMsg && (
               <div
                 role="alert"
-                className="rounded-[var(--radius-control)] border border-red-200 bg-red-50 p-3.5 text-sm text-red-900 space-y-2"
+                className="rounded-[var(--radius-control)] border border-red-200 bg-red-50 p-4 text-sm text-red-900 space-y-2"
               >
                 <p className="font-medium">{errorMsg}</p>
                 {needsVerification && (
@@ -241,7 +241,7 @@ export function LoginPage({
                       }
                       onNavigate('/verify-email');
                     }}
-                    className="text-xs font-semibold text-primary underline underline-offset-4 cursor-pointer"
+                    className="inline-flex min-h-10 items-center text-sm font-semibold text-primary underline underline-offset-4 cursor-pointer"
                   >
                     Open email verification instructions &amp; resend link
                   </button>
@@ -252,13 +252,13 @@ export function LoginPage({
             <button
               type="submit"
               disabled={submitting || !authAvailable}
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-[#FCA311] px-5 py-2.5 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-control)] bg-[#FCA311] px-5 py-3 text-base font-bold text-[#0B1F44] hover:bg-[#E5920A] disabled:opacity-50 cursor-pointer"
             >
               {submitting ? 'Logging in...' : 'Log in'}
             </button>
           </form>
 
-          <div className="border-t border-hairline pt-4 text-sm text-ink-muted">
+          <div className="border-t border-hairline pt-4 text-base text-ink-muted">
             Don’t have an account yet?{' '}
             <a
               href="/signup"
@@ -266,7 +266,7 @@ export function LoginPage({
                 e.preventDefault();
                 onNavigate('/signup');
               }}
-              className="font-semibold text-[#4B6CB7] hover:text-primary underline underline-offset-4"
+              className="inline-flex min-h-10 items-center font-semibold text-[#4B6CB7] hover:text-primary underline underline-offset-4"
             >
               Create Account
             </a>

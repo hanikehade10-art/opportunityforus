@@ -95,7 +95,7 @@ export function Header({
                 href={item.path}
                 onClick={(e) => handleLinkClick(e, item.path)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative py-1 text-sm whitespace-nowrap shrink-0 ${
+                className={`relative inline-flex min-h-11 items-center py-2 text-base whitespace-nowrap shrink-0 ${
                   isActive
                     ? 'font-semibold text-primary'
                     : 'font-medium text-ink-muted hover:text-primary'
@@ -215,7 +215,7 @@ export function Header({
           aria-expanded={mobileMenuOpen}
           aria-controls="mobile-navigation-panel"
           aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white text-primary hover:bg-surface-muted lg:hidden cursor-pointer"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white text-primary hover:bg-surface-muted lg:hidden cursor-pointer"
         >
           {mobileMenuOpen ? (
             <X className="h-5 w-5" aria-hidden="true" />
@@ -231,7 +231,7 @@ export function Header({
           id="mobile-navigation-panel"
           className="border-t border-hairline bg-white px-4 py-4 shadow-lg lg:hidden"
         >
-          <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
+          <nav aria-label="Mobile navigation" className="flex flex-col gap-1.5">
             {NAV_ITEMS.map((item) => {
               const isActive =
                 currentPath === item.path ||
@@ -243,7 +243,7 @@ export function Header({
                   key={item.path}
                   href={item.path}
                   onClick={(e) => handleLinkClick(e, item.path)}
-                  className={`flex min-h-11 items-center rounded-[var(--radius-control)] px-3 text-base ${
+                  className={`flex min-h-12 items-center rounded-[var(--radius-control)] px-3.5 text-base ${
                     isActive
                       ? 'bg-slate-soft font-semibold text-primary'
                       : 'font-medium text-ink hover:bg-surface-muted hover:text-primary'
@@ -261,21 +261,21 @@ export function Header({
                 <button
                   type="button"
                   onClick={() => handleNavAction('/dashboard')}
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-white px-4 py-2.5 text-sm font-semibold text-primary hover:bg-surface-muted cursor-pointer"
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-white px-4 py-2.5 text-base font-semibold text-primary hover:bg-surface-muted cursor-pointer"
                 >
                   Dashboard
                 </button>
                 <button
                   type="button"
                   onClick={() => handleNavAction('/saved')}
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-white px-4 py-2.5 text-sm font-semibold text-primary hover:bg-surface-muted cursor-pointer"
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-white px-4 py-2.5 text-base font-semibold text-primary hover:bg-surface-muted cursor-pointer"
                 >
                   Saved
                 </button>
                 <button
                   type="button"
                   onClick={() => handleNavAction('/account')}
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-white px-4 py-2.5 text-sm font-semibold text-primary hover:bg-surface-muted cursor-pointer"
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-white px-4 py-2.5 text-base font-semibold text-primary hover:bg-surface-muted cursor-pointer"
                 >
                   Account
                 </button>
@@ -283,7 +283,7 @@ export function Header({
                   <button
                     type="button"
                     onClick={() => handleNavAction('/admin')}
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] border border-slate/40 bg-slate-soft px-4 py-2.5 text-sm font-semibold text-primary hover:bg-slate/15 cursor-pointer"
+                    className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-control)] border border-slate/40 bg-slate-soft px-4 py-2.5 text-base font-semibold text-primary hover:bg-slate/15 cursor-pointer"
                   >
                     Admin
                   </button>
@@ -291,7 +291,7 @@ export function Header({
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover cursor-pointer"
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-control)] bg-primary px-4 py-2.5 text-base font-semibold text-white hover:bg-primary-hover cursor-pointer"
                 >
                   Log out
                 </button>
@@ -301,14 +301,14 @@ export function Header({
                 <button
                   type="button"
                   onClick={() => handleNavAction('/verify-email')}
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2.5 text-sm font-bold text-primary hover:bg-accent-hover cursor-pointer"
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2.5 text-base font-bold text-primary hover:bg-accent-hover cursor-pointer"
                 >
                   Verify email
                 </button>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-white px-4 py-2.5 text-sm font-semibold text-primary hover:bg-surface-muted cursor-pointer"
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-white px-4 py-2.5 text-base font-semibold text-primary hover:bg-surface-muted cursor-pointer"
                 >
                   Log out
                 </button>
@@ -318,14 +318,14 @@ export function Header({
                 <button
                   type="button"
                   onClick={() => handleNavAction('/login')}
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-white px-4 py-2.5 text-sm font-semibold text-primary hover:bg-surface-muted cursor-pointer"
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-white px-4 py-2.5 text-base font-semibold text-primary hover:bg-surface-muted cursor-pointer"
                 >
                   Log in
                 </button>
                 <button
                   type="button"
                   onClick={() => handleNavAction('/signup')}
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2.5 text-sm font-bold text-primary hover:bg-accent-hover cursor-pointer"
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2.5 text-base font-bold text-primary hover:bg-accent-hover cursor-pointer"
                 >
                   Join OpportunityForUs
                 </button>

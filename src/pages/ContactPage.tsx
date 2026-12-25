@@ -151,7 +151,7 @@ export function ContactPage({
             >
               Send us a message
             </h2>
-            <p className="text-sm leading-relaxed text-ink-muted">
+            <p className="text-base leading-relaxed text-ink-muted">
               Fill in the details below to prepare an email addressed straight to{' '}
               <span className="font-semibold text-primary break-all">
                 {CONTACT_EMAIL}
@@ -181,7 +181,7 @@ export function ContactPage({
                     setPreparedMailto(null);
                   }}
                   placeholder="e.g. Amina Bello"
-                  className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 text-sm text-ink placeholder:text-ink-muted"
+                  className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 text-base text-ink placeholder:text-ink-muted"
                 />
               </div>
 
@@ -204,7 +204,7 @@ export function ContactPage({
                     setPreparedMailto(null);
                   }}
                   placeholder="you@example.com"
-                  className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 text-sm text-ink placeholder:text-ink-muted"
+                  className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 text-base text-ink placeholder:text-ink-muted"
                 />
               </div>
             </div>
@@ -224,7 +224,7 @@ export function ContactPage({
                   setTopic(e.target.value);
                   setPreparedMailto(null);
                 }}
-                className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 text-sm text-ink"
+                className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 text-base text-ink"
               >
                 {TOPICS.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -252,14 +252,14 @@ export function ContactPage({
                   setPreparedMailto(null);
                 }}
                 placeholder="Write your question, issue details, or opportunity link here..."
-                className="w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted"
+                className="w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-3 text-base text-ink placeholder:text-ink-muted"
               />
             </div>
 
             {error && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-[var(--radius-control)] border border-red-300 bg-red-50 px-3.5 py-2.5 text-sm text-red-900"
+                className="flex items-start gap-2 rounded-[var(--radius-control)] border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{error}</span>
@@ -269,7 +269,7 @@ export function ContactPage({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-50 sm:w-auto cursor-pointer"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-6 py-3 text-base font-bold text-ink hover:bg-accent-hover disabled:opacity-50 sm:w-auto cursor-pointer"
             >
               <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{submitting ? 'Preparing...' : 'Prepare email'}</span>
@@ -325,16 +325,16 @@ export function ContactPage({
           <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-5 space-y-2.5">
             <div className="flex items-center gap-2.5 text-primary">
               <Mail className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <h2 className="font-sans text-base font-semibold text-primary">
+              <h2 className="font-sans text-lg font-semibold text-primary">
                 Official email
               </h2>
             </div>
-            <p className="text-sm leading-relaxed text-ink-muted">
+            <p className="text-base leading-relaxed text-ink-muted">
               Email us directly anytime for support, corrections, or privacy requests:
             </p>
             <a
               href={`mailto:${CONTACT_EMAIL}`}
-              className="inline-block text-sm font-semibold text-primary underline underline-offset-4 break-all"
+              className="inline-flex min-h-10 items-center text-base font-semibold text-primary underline underline-offset-4 break-all"
             >
               {CONTACT_EMAIL}
             </a>
@@ -343,15 +343,15 @@ export function ContactPage({
           <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-5 space-y-2.5">
             <div className="flex items-center gap-2.5 text-primary">
               <Globe className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <h2 className="font-sans text-base font-semibold text-primary">
+              <h2 className="font-sans text-lg font-semibold text-primary">
                 Official website
               </h2>
             </div>
-            <p className="text-sm leading-relaxed text-ink-muted">
+            <p className="text-base leading-relaxed text-ink-muted">
               We never collect applications for third-party programmes or ask for
               payments to browse listings.
             </p>
-            <p className="text-sm font-semibold text-primary">
+            <p className="text-base font-semibold text-primary">
               https://opportunityforus.tech
             </p>
           </div>
@@ -362,11 +362,11 @@ export function ContactPage({
           >
             <div className="flex items-center gap-2.5 text-primary">
               <Flag className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <h2 className="font-sans text-base font-semibold text-primary">
+              <h2 className="font-sans text-lg font-semibold text-primary">
                 Report an issue or suspicious listing
               </h2>
             </div>
-            <p className="text-sm leading-relaxed text-ink-muted">
+            <p className="text-base leading-relaxed text-ink-muted">
               To report a specific opportunity that looks suspicious, expired, or
               inaccurate, open that listing and click{' '}
               <strong className="text-ink">“Report this listing”</strong>. For site
@@ -379,7 +379,7 @@ export function ContactPage({
                   e.preventDefault();
                   onNavigate('/explore');
                 }}
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-primary px-4 py-2 text-sm font-semibold text-surface-white hover:bg-primary-hover"
+                className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-primary px-5 py-2.5 text-base font-semibold text-surface-white hover:bg-primary-hover"
               >
                 <span>Browse listings</span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -390,7 +390,7 @@ export function ContactPage({
                   e.preventDefault();
                   onNavigate('/for-organisations');
                 }}
-                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-primary/35 bg-surface-white px-4 py-2 text-sm font-semibold text-primary hover:bg-canvas"
+                className="inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] border border-primary/35 bg-surface-white px-5 py-2.5 text-base font-semibold text-primary hover:bg-canvas"
               >
                 Submit an opportunity
               </a>
@@ -417,7 +417,7 @@ export function ContactPage({
               e.preventDefault();
               onNavigate('/faq');
             }}
-            className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-primary underline-offset-4 hover:underline"
           >
             <span>View all {OFU_FAQS.length} answers</span>
             <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -428,12 +428,12 @@ export function ContactPage({
           {previewFaqs.map((item) => (
             <article
               key={item.id}
-              className="rounded-[var(--radius-card)] border border-hairline bg-card p-5 space-y-2"
+              className="rounded-[var(--radius-card)] border border-hairline bg-card p-5 space-y-2.5"
             >
-              <h3 className="font-sans text-base font-semibold text-primary">
+              <h3 className="font-sans text-lg font-semibold text-primary">
                 {item.question}
               </h3>
-              <p className="text-sm leading-relaxed text-ink-muted">
+              <p className="text-base leading-relaxed text-ink-muted">
                 {item.answer}
               </p>
             </article>

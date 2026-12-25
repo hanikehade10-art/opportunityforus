@@ -86,7 +86,13 @@ export interface AccountDataExportPayload {
     terms_version: string | null;
   };
   interests_and_preferences: {
+    selected_categories: string[];
     interests: string[];
+    notification_preferences: {
+      email_updates: boolean;
+      deadline_reminders: boolean;
+      push_updates: boolean;
+    };
     skills: string[];
     professions: string[];
     preferred_locations: string[];
@@ -211,7 +217,9 @@ export async function exportMyAccountData(
           terms_version: auth.data.profile.terms_version,
         },
         interests_and_preferences: {
+          selected_categories: auth.data.profile.selected_categories,
           interests: auth.data.profile.interests,
+          notification_preferences: auth.data.profile.notification_preferences,
           skills: auth.data.profile.skills,
           professions: auth.data.profile.professions,
           preferred_locations: auth.data.profile.preferred_locations,
@@ -417,6 +425,9 @@ export async function deleteMyAccount(
   const savedRemovedCount = Array.isArray(removedSavedRows)
     ? removedSavedRows.length
     : 0;
+
+  // Clean up push notification subscriptions if table exists (ignore 42P01 pre-014)
+  await admin.from('push_subscriptions').delete().eq('user_id', userId);
 
   const { error: profileDelErr } = await admin
     .from('profiles')

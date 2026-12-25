@@ -1,7 +1,15 @@
 import {
   createSupabaseAdminClient,
   createSupabaseAnonClient,
+  createSupabaseUserClient,
 } from './supabaseAdmin';
+import {
+  DirectoryViewerContext,
+  canViewerSeeCategorySlug,
+  filterCategoriesForViewer,
+  filterOpportunitySummariesForViewer,
+  isViewerCategoryRestricted,
+} from './categoryPersonalisation';
 import {
   CategoryRecord,
   ExploreResponse,
@@ -543,11 +551,20 @@ export function filterAndSortExploreEntries(
   return filtered;
 }
 
+function getDirectoryClient(viewer?: DirectoryViewerContext | null) {
+  if (viewer?.accessToken) {
+    const userClient = createSupabaseUserClient(viewer.accessToken);
+    if (userClient) return userClient;
+  }
+  return createSupabaseAnonClient();
+}
+
 export async function queryExploreOpportunities(
-  params: ExploreQueryParams
+  params: ExploreQueryParams,
+  viewer?: DirectoryViewerContext | null
 ): Promise<ExploreResponse> {
-  const anon = createSupabaseAnonClient();
-  if (!anon) {
+  const client = getDirectoryClient(viewer);
+  if (!client) {
     throw new Error('DIRECTORY_UNAVAILABLE');
   }
 
@@ -568,50 +585,90 @@ export async function queryExploreOpportunities(
     ? ', description, eligibility_text, who_can_apply'
     : '';
 
-  // Fetch active categories, tags, and opportunities via RLS-enforced anon client
-  const [catsRes, tagsRes, oppsRes] = await Promise.all([
-    anon
+  const restricted = isViewerCategoryRestricted(viewer);
+
+  const [catsRes, tagsRes] = await Promise.all([
+    client
       .from('categories')
       .select('id, name, slug, description, sort_order')
       .eq('is_active', true)
       .order('sort_order', { ascending: true }),
-    anon
+    client
       .from('tags')
       .select('id, name, slug, tag_type')
       .order('name', { ascending: true }),
-    anon
-      .from('opportunities')
-      .select(`${SUMMARY_SELECT}${searchCols}`)
-      .in('status', statusesToQuery)
-      .order('published_at', { ascending: false }),
   ]);
+
+  if (catsRes.error || tagsRes.error) {
+    throw new Error('DIRECTORY_QUERY_FAILED');
+  }
+
+  const allCategories = (catsRes.data ?? []) as CategoryRecord[];
+  const visibleCategories = filterCategoriesForViewer(allCategories, viewer);
+  const tags = (tagsRes.data ?? []) as TagRecord[];
+
+  if (restricted && visibleCategories.length === 0) {
+    return {
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize,
+      totalPages: 1,
+      categories: [],
+      tags,
+      countries: [],
+      fundingTypes: [],
+      restrictedToSelectedCategories: true,
+      selectedCategories: viewer.selectedCategories,
+    };
+  }
+
+  const allowedCategoryIds = visibleCategories.map((c) => c.id);
+
+  let oppsQuery = client
+    .from('opportunities')
+    .select(`${SUMMARY_SELECT}${searchCols}`)
+    .in('status', statusesToQuery)
+    .order('published_at', { ascending: false });
+
+  if (restricted) {
+    oppsQuery = oppsQuery.in('category_id', allowedCategoryIds);
+  }
+
+  const oppsRes = await oppsQuery;
 
   let oppsData: unknown = oppsRes.data;
   let oppsError = oppsRes.error;
   if (isMissingOptionalSchemaColumnError(oppsError)) {
-    const fallback = await anon
+    let fallbackQuery = client
       .from('opportunities')
       .select(`${SUMMARY_SELECT_BASE}${searchCols}`)
       .in('status', statusesToQuery)
       .order('published_at', { ascending: false });
+    if (restricted) {
+      fallbackQuery = fallbackQuery.in('category_id', allowedCategoryIds);
+    }
+    const fallback = await fallbackQuery;
     oppsData = fallback.data;
     oppsError = fallback.error;
   }
 
-  if (catsRes.error || tagsRes.error || oppsError) {
+  if (oppsError) {
     throw new Error('DIRECTORY_QUERY_FAILED');
   }
 
-  const categories = (catsRes.data ?? []) as CategoryRecord[];
-  const tags = (tagsRes.data ?? []) as TagRecord[];
   const rawRows = (oppsData ?? []) as unknown as RawOpportunityRow[];
 
-  const mappedWithText: ExploreFilterableEntry[] = rawRows.map((row) => ({
-    summaryItem: mapSummary(row),
-    description: row.description,
-    eligibility_text: row.eligibility_text,
-    who_can_apply: row.who_can_apply,
-  }));
+  const mappedWithText: ExploreFilterableEntry[] = rawRows
+    .map((row) => ({
+      summaryItem: mapSummary(row),
+      description: row.description,
+      eligibility_text: row.eligibility_text,
+      who_can_apply: row.who_can_apply,
+    }))
+    .filter((entry) =>
+      canViewerSeeCategorySlug(entry.summaryItem.category?.slug, viewer)
+    );
 
   // Collect facets from the visibility pool (exclude expired unless explicitly viewing expired)
   const facetPool = mappedWithText.filter((entry) =>
@@ -642,16 +699,20 @@ export async function queryExploreOpportunities(
     page: safePage,
     pageSize,
     totalPages,
-    categories,
+    categories: visibleCategories,
     tags,
     countries: Array.from(countrySet).sort(),
     fundingTypes: Array.from(fundingSet).sort(),
+    restrictedToSelectedCategories: restricted,
+    selectedCategories: viewer?.selectedCategories,
   };
 }
 
-export async function queryHomepageHighlights(): Promise<HighlightsResponse> {
-  const anon = createSupabaseAnonClient();
-  if (!anon) {
+export async function queryHomepageHighlights(
+  viewer?: DirectoryViewerContext | null
+): Promise<HighlightsResponse> {
+  const client = getDirectoryClient(viewer);
+  if (!client) {
     throw new Error('DIRECTORY_UNAVAILABLE');
   }
 
@@ -659,47 +720,87 @@ export async function queryHomepageHighlights(): Promise<HighlightsResponse> {
 
   const nowMs = Date.now();
   const activeFilter = buildActiveDeadlineOrFilter(new Date(nowMs).toISOString());
+  const restricted = isViewerCategoryRestricted(viewer);
 
-  const [catsRes, oppsRes, statsRes] = await Promise.all([
-    anon
-      .from('categories')
-      .select('id, name, slug, description, sort_order')
-      .eq('is_active', true)
-      .order('sort_order', { ascending: true }),
-    anon
-      .from('opportunities')
-      .select(SUMMARY_SELECT)
-      .eq('status', 'published')
-      .or(activeFilter)
-      .order('published_at', { ascending: false })
-      .limit(16),
-    anon
-      .from('opportunities')
-      .select('eligible_countries, is_worldwide, is_rolling, deadline_at, status')
-      .eq('status', 'published'),
-  ]);
+  const catsRes = await client
+    .from('categories')
+    .select('id, name, slug, description, sort_order')
+    .eq('is_active', true)
+    .order('sort_order', { ascending: true });
+
+  if (catsRes.error) {
+    throw new Error('DIRECTORY_QUERY_FAILED');
+  }
+
+  const allCategories = (catsRes.data ?? []) as CategoryRecord[];
+  const visibleCategories = filterCategoriesForViewer(allCategories, viewer);
+
+  if (restricted && visibleCategories.length === 0) {
+    return {
+      featured: [],
+      latest: [],
+      categories: [],
+      stats: {
+        listingsCount: 0,
+        categoriesCount: 0,
+        countriesCount: 0,
+        hasWorldwide: false,
+      },
+      restrictedToSelectedCategories: true,
+      selectedCategories: viewer.selectedCategories,
+    };
+  }
+
+  const allowedCategoryIds = visibleCategories.map((c) => c.id);
+
+  let oppsQuery = client
+    .from('opportunities')
+    .select(SUMMARY_SELECT)
+    .eq('status', 'published')
+    .or(activeFilter)
+    .order('published_at', { ascending: false })
+    .limit(restricted ? 40 : 16);
+
+  let statsQuery = client
+    .from('opportunities')
+    .select('eligible_countries, is_worldwide, is_rolling, deadline_at, status, category_id')
+    .eq('status', 'published');
+
+  if (restricted) {
+    oppsQuery = oppsQuery.in('category_id', allowedCategoryIds);
+    statsQuery = statsQuery.in('category_id', allowedCategoryIds);
+  }
+
+  const [oppsRes, statsRes] = await Promise.all([oppsQuery, statsQuery]);
 
   let oppsData: unknown = oppsRes.data;
   let oppsError = oppsRes.error;
   if (isMissingOptionalSchemaColumnError(oppsError)) {
-    const fallback = await anon
+    let fallbackQuery = client
       .from('opportunities')
       .select(SUMMARY_SELECT_BASE)
       .eq('status', 'published')
       .or(activeFilter)
       .order('published_at', { ascending: false })
-      .limit(16);
+      .limit(restricted ? 40 : 16);
+    if (restricted) {
+      fallbackQuery = fallbackQuery.in('category_id', allowedCategoryIds);
+    }
+    const fallback = await fallbackQuery;
     oppsData = fallback.data;
     oppsError = fallback.error;
   }
 
-  if (catsRes.error || oppsError) {
+  if (oppsError) {
     throw new Error('DIRECTORY_QUERY_FAILED');
   }
 
-  const all = ((oppsData ?? []) as unknown as RawOpportunityRow[])
-    .map(mapSummary)
-    .filter((item) => !item.labels.isExpired);
+  const all = filterOpportunitySummariesForViewer(
+    ((oppsData ?? []) as unknown as RawOpportunityRow[])
+      .map(mapSummary)
+      .filter((item) => !item.labels.isExpired),
+    viewer
+  );
   const latest = all.slice(0, 3);
 
   // Pick 3 featured records across diverse categories so artisans/farmers/competitions/creatives stand out
@@ -722,7 +823,7 @@ export async function queryHomepageHighlights(): Promise<HighlightsResponse> {
     }
   }
 
-  const categories = (catsRes.data ?? []) as CategoryRecord[];
+  const allowedIdSet = new Set(allowedCategoryIds);
   const statsRows = (
     (statsRes.data ?? []) as Array<{
       eligible_countries: string[] | null;
@@ -730,8 +831,13 @@ export async function queryHomepageHighlights(): Promise<HighlightsResponse> {
       is_rolling: boolean;
       deadline_at: string | null;
       status?: string | null;
+      category_id?: string | null;
     }>
-  ).filter((row) => !isRowDeadlineExpired(row, nowMs));
+  ).filter(
+    (row) =>
+      !isRowDeadlineExpired(row, nowMs) &&
+      (!restricted || (row.category_id ? allowedIdSet.has(row.category_id) : false))
+  );
 
   const distinctCountries = new Set<string>();
   let hasWorldwide = false;
@@ -746,30 +852,37 @@ export async function queryHomepageHighlights(): Promise<HighlightsResponse> {
   return {
     featured,
     latest,
-    categories,
+    categories: visibleCategories,
     stats: {
       listingsCount: statsRows.length,
-      categoriesCount: categories.length,
+      categoriesCount: visibleCategories.length,
       countriesCount: distinctCountries.size,
       hasWorldwide,
     },
+    restrictedToSelectedCategories: restricted,
+    selectedCategories: viewer?.selectedCategories,
   };
 }
 
 export async function queryOpportunityBySlug(
-  slug: string
+  slug: string,
+  viewer?: DirectoryViewerContext | null
 ): Promise<OpportunityDetail | null> {
-  const anon = createSupabaseAnonClient();
-  if (!anon) {
+  const client = getDirectoryClient(viewer);
+  if (!client) {
     throw new Error('DIRECTORY_UNAVAILABLE');
   }
 
   const cleanSlug = slug.trim();
   if (!cleanSlug) return null;
 
+  if (isViewerCategoryRestricted(viewer) && viewer.selectedCategories.length === 0) {
+    return null;
+  }
+
   await expireOverdueOpportunitiesIfNeeded();
 
-  const initial = await anon
+  const initial = await client
     .from('opportunities')
     .select(DETAIL_SELECT)
     .eq('slug', cleanSlug)
@@ -779,7 +892,7 @@ export async function queryOpportunityBySlug(
   let rawData: unknown = initial.data;
   let queryError = initial.error;
   if (isMissingOptionalSchemaColumnError(queryError)) {
-    const fallback = await anon
+    const fallback = await client
       .from('opportunities')
       .select(DETAIL_SELECT_BASE)
       .eq('slug', cleanSlug)
@@ -797,7 +910,12 @@ export async function queryOpportunityBySlug(
     return null;
   }
 
-  return mapDetail(rawData as unknown as RawOpportunityRow);
+  const detail = mapDetail(rawData as unknown as RawOpportunityRow);
+  if (!canViewerSeeCategorySlug(detail.category?.slug, viewer)) {
+    return null;
+  }
+
+  return detail;
 }
 
 export async function queryPublishedSlugsForSitemap(): Promise<

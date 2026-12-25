@@ -25,7 +25,7 @@ export function SignupPage({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [country, setCountry] = useState('Nigeria');
-  const [interest, setInterest] = useState('');
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -39,10 +39,34 @@ export function SignupPage({
     (c) => !PRIORITY_COUNTRIES.includes(c)
   );
 
+  const toggleCategory = (slug: string) => {
+    setErrorMsg(null);
+    setSelectedCategories((prev) => {
+      if (prev.includes(slug)) {
+        return prev.filter((item) => item !== slug);
+      }
+      if (prev.length >= 5) {
+        setErrorMsg('You can select up to 5 categories only.');
+        return prev;
+      }
+      return [...prev, slug];
+    });
+  };
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMsg(null);
     setIsDuplicate(false);
+
+    if (selectedCategories.length === 0) {
+      setErrorMsg('Please select at least 1 opportunity category (up to 5).');
+      return;
+    }
+
+    if (selectedCategories.length > 5) {
+      setErrorMsg('You can select up to 5 categories only.');
+      return;
+    }
 
     if (!acceptedTerms) {
       setErrorMsg(
@@ -63,7 +87,7 @@ export function SignupPage({
       email,
       password: password,
       country,
-      interest,
+      selectedCategories,
       acceptedTerms,
       turnstileToken,
     });
@@ -155,10 +179,10 @@ export function SignupPage({
           />
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="signup-fullname"
-                className="block text-xs font-semibold text-primary"
+                className="block text-sm font-semibold text-primary"
               >
                 Full name
               </label>
@@ -170,14 +194,14 @@ export function SignupPage({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="e.g. Amina Bello"
-                className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-canvas px-3.5 py-2 text-sm text-ink placeholder:text-ink-muted focus:bg-white"
+                className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-canvas px-4 py-2.5 text-base text-ink placeholder:text-ink-muted focus:bg-white"
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="signup-email"
-                className="block text-xs font-semibold text-primary"
+                className="block text-sm font-semibold text-primary"
               >
                 Email address
               </label>
@@ -189,14 +213,14 @@ export function SignupPage({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-canvas px-3.5 py-2 text-sm text-ink placeholder:text-ink-muted focus:bg-white"
+                className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-canvas px-4 py-2.5 text-base text-ink placeholder:text-ink-muted focus:bg-white"
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="signup-password"
-                className="block text-xs font-semibold text-primary"
+                className="block text-sm font-semibold text-primary"
               >
                 Password
               </label>
@@ -210,80 +234,99 @@ export function SignupPage({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="At least 8 characters"
-                  className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-canvas pl-3.5 pr-11 py-2 text-sm text-ink placeholder:text-ink-muted focus:bg-white"
+                  className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-canvas pl-4 pr-12 py-2.5 text-base text-ink placeholder:text-ink-muted focus:bg-white"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded text-ink-muted hover:text-primary cursor-pointer"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-10 w-10 items-center justify-center rounded text-ink-muted hover:text-primary cursor-pointer"
                 >
                   {showPassword ? (
-                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    <EyeOff className="h-5 w-5" aria-hidden="true" />
                   ) : (
-                    <Eye className="h-4 w-4" aria-hidden="true" />
+                    <Eye className="h-5 w-5" aria-hidden="true" />
                   )}
                 </button>
               </div>
-              <p className="text-xs text-ink-muted">
+              <p className="text-sm text-ink-muted">
                 Use at least 8 characters with a mix of letters and numbers.
               </p>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="signup-country"
-                  className="block text-xs font-semibold text-primary"
-                >
-                  Country
-                </label>
-                <select
-                  id="signup-country"
-                  required
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                  className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-canvas px-3.5 py-2 text-sm text-ink focus:bg-white"
-                >
-                  <optgroup label="Common regions">
-                    {PRIORITY_COUNTRIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="All countries">
-                    {remainingCountries.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="signup-interest"
-                  className="block text-xs font-semibold text-primary"
-                >
-                  Main interest <span className="font-normal text-ink-muted">(optional)</span>
-                </label>
-                <select
-                  id="signup-interest"
-                  value={interest}
-                  onChange={(e) => setInterest(e.target.value)}
-                  className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-canvas px-3.5 py-2 text-sm text-ink focus:bg-white"
-                >
-                  <option value="">Choose an area</option>
-                  {CATEGORIES.map((cat) => (
-                    <option key={cat.id} value={cat.name}>
-                      {cat.name}
+            <div className="space-y-2">
+              <label
+                htmlFor="signup-country"
+                className="block text-sm font-semibold text-primary"
+              >
+                Country
+              </label>
+              <select
+                id="signup-country"
+                required
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-canvas px-4 py-2.5 text-base text-ink focus:bg-white"
+              >
+                <optgroup label="Common regions">
+                  {PRIORITY_COUNTRIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
                     </option>
                   ))}
-                </select>
-              </div>
+                </optgroup>
+                <optgroup label="All countries">
+                  {remainingCountries.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
             </div>
+
+            <fieldset className="space-y-3 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <legend className="text-sm font-semibold text-primary">
+                  Select your opportunity categories (up to 5)
+                </legend>
+                <span className="inline-flex items-center rounded-[var(--radius-control)] border border-hairline bg-canvas px-2.5 py-1 text-xs font-bold text-primary">
+                  {selectedCategories.length} of 5 selected
+                </span>
+              </div>
+              <p className="text-sm leading-relaxed text-ink-muted">
+                Your dashboard, search, and alerts will show only published
+                opportunities from your selected categories. You can update them
+                anytime in Profile.
+              </p>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {CATEGORIES.map((cat) => {
+                  const checked = selectedCategories.includes(cat.id);
+                  const disabled = !checked && selectedCategories.length >= 5;
+                  return (
+                    <label
+                      key={cat.id}
+                      className={`flex min-h-12 items-center gap-3 rounded-[var(--radius-control)] border px-3.5 py-2.5 text-sm sm:text-base transition-colors ${
+                        checked
+                          ? 'border-[#0B1F44] bg-[#0B1F44]/5 font-semibold text-primary cursor-pointer'
+                          : disabled
+                            ? 'border-hairline bg-canvas/60 text-ink-muted opacity-55 cursor-not-allowed'
+                            : 'border-hairline bg-canvas text-ink hover:border-primary/40 cursor-pointer'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={() => toggleCategory(cat.id)}
+                        className="h-5 w-5 shrink-0 accent-[#0B1F44]"
+                      />
+                      <span className="leading-snug">{cat.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
 
             {errorMsg && (
               <div
@@ -367,13 +410,13 @@ export function SignupPage({
             <button
               type="submit"
               disabled={submitting || !authAvailable || !acceptedTerms}
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-[#FCA311] px-5 py-2.5 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-control)] bg-[#FCA311] px-5 py-3 text-base font-bold text-[#0B1F44] hover:bg-[#E5920A] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {submitting ? 'Creating account...' : 'Create Account'}
             </button>
           </form>
 
-          <div className="border-t border-hairline pt-4 text-sm text-ink-muted">
+          <div className="border-t border-hairline pt-4 text-base text-ink-muted">
             Already have an account?{' '}
             <a
               href="/login"
@@ -381,7 +424,7 @@ export function SignupPage({
                 e.preventDefault();
                 onNavigate('/login');
               }}
-              className="font-semibold text-[#4B6CB7] hover:text-primary underline underline-offset-4"
+              className="inline-flex min-h-11 items-center font-semibold text-[#4B6CB7] hover:text-primary underline underline-offset-4"
             >
               Log in
             </a>

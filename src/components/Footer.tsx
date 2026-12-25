@@ -65,7 +65,7 @@ export function Footer({ onNavigate }: FooterProps) {
             >
               <BrandLogo variant="light" size="md" showTagline />
             </a>
-            <p className="max-w-sm text-sm leading-relaxed text-slate-300">
+            <p className="max-w-sm text-base leading-relaxed text-slate-200">
               Built in Nigeria. Open to everyone. Designed for global impact.
               An inclusive platform connecting people to scholarships, jobs,
               grants, training, competitions, and business opportunities.
@@ -74,15 +74,15 @@ export function Footer({ onNavigate }: FooterProps) {
 
           {/* Platform Links */}
           <div className="md:col-span-2 space-y-3">
-            <h2 className="font-sans text-sm font-semibold text-white">
+            <h2 className="font-sans text-base font-semibold text-white">
               Platform
             </h2>
-            <ul className="space-y-2 text-sm">
+            <ul className="space-y-1.5 text-base">
               <li>
                 <a
                   href="/explore"
                   onClick={(e) => handleLink(e, '/explore')}
-                  className="inline-flex min-h-8 items-center text-slate-300 hover:text-white underline-offset-4 hover:underline decoration-[#FCA311]"
+                  className="inline-flex min-h-10 items-center text-slate-200 hover:text-white underline-offset-4 hover:underline decoration-[#FCA311]"
                 >
                   Explore
                 </a>
@@ -91,7 +91,7 @@ export function Footer({ onNavigate }: FooterProps) {
                 <a
                   href="/categories"
                   onClick={(e) => handleLink(e, '/categories')}
-                  className="inline-flex min-h-8 items-center text-slate-300 hover:text-white underline-offset-4 hover:underline decoration-[#FCA311]"
+                  className="inline-flex min-h-10 items-center text-slate-200 hover:text-white underline-offset-4 hover:underline decoration-[#FCA311]"
                 >
                   Categories
                 </a>
@@ -100,7 +100,7 @@ export function Footer({ onNavigate }: FooterProps) {
                 <a
                   href="/for-organisations"
                   onClick={(e) => handleLink(e, '/for-organisations')}
-                  className="inline-flex min-h-8 items-center text-slate-300 hover:text-white underline-offset-4 hover:underline decoration-[#FCA311]"
+                  className="inline-flex min-h-10 items-center text-slate-200 hover:text-white underline-offset-4 hover:underline decoration-[#FCA311]"
                 >
                   For Organisations
                 </a>
@@ -110,15 +110,15 @@ export function Footer({ onNavigate }: FooterProps) {
 
           {/* Company & Trust */}
           <div className="md:col-span-2 space-y-3">
-            <h2 className="font-sans text-sm font-semibold text-white">
+            <h2 className="font-sans text-base font-semibold text-white">
               Company
             </h2>
-            <ul className="space-y-2 text-sm">
+            <ul className="space-y-1.5 text-base">
               <li>
                 <a
                   href="/about"
                   onClick={(e) => handleLink(e, '/about')}
-                  className="inline-flex min-h-8 items-center text-slate-300 hover:text-white underline-offset-4 hover:underline decoration-[#FCA311]"
+                  className="inline-flex min-h-10 items-center text-slate-200 hover:text-white underline-offset-4 hover:underline decoration-[#FCA311]"
                 >
                   About &amp; Trust
                 </a>
@@ -127,7 +127,7 @@ export function Footer({ onNavigate }: FooterProps) {
                 <a
                   href="/faq"
                   onClick={(e) => handleLink(e, '/faq')}
-                  className="inline-flex min-h-8 items-center text-slate-300 hover:text-white underline-offset-4 hover:underline decoration-[#FCA311]"
+                  className="inline-flex min-h-10 items-center text-slate-200 hover:text-white underline-offset-4 hover:underline decoration-[#FCA311]"
                 >
                   FAQ
                 </a>
@@ -136,7 +136,7 @@ export function Footer({ onNavigate }: FooterProps) {
                 <a
                   href="/contact"
                   onClick={(e) => handleLink(e, '/contact')}
-                  className="inline-flex min-h-8 items-center text-slate-300 hover:text-white underline-offset-4 hover:underline decoration-[#FCA311]"
+                  className="inline-flex min-h-10 items-center text-slate-200 hover:text-white underline-offset-4 hover:underline decoration-[#FCA311]"
                 >
                   Contact
                 </a>
@@ -146,14 +146,14 @@ export function Footer({ onNavigate }: FooterProps) {
 
           {/* Direct Contact */}
           <div className="md:col-span-3 space-y-3">
-            <h2 className="font-sans text-sm font-semibold text-white">
+            <h2 className="font-sans text-base font-semibold text-white">
               Get in touch
             </h2>
-            <ul className="space-y-2 text-sm">
+            <ul className="space-y-1.5 text-base">
               <li>
                 <a
                   href="mailto:hello.opportunityforus@gmail.com"
-                  className="inline-flex min-h-8 items-center text-white underline underline-offset-4 decoration-slate-400 hover:decoration-[#FCA311] break-all"
+                  className="inline-flex min-h-10 items-center text-white underline underline-offset-4 decoration-slate-400 hover:decoration-[#FCA311] break-all"
                 >
                   hello.opportunityforus@gmail.com
                 </a>
@@ -161,7 +161,7 @@ export function Footer({ onNavigate }: FooterProps) {
               <li>
                 <a
                   href="https://opportunityforus.tech"
-                  className="inline-flex min-h-8 items-center text-slate-300 hover:text-white underline-offset-4 hover:underline decoration-[#FCA311]"
+                  className="inline-flex min-h-10 items-center text-slate-200 hover:text-white underline-offset-4 hover:underline decoration-[#FCA311]"
                 >
                   opportunityforus.tech
                 </a>
@@ -170,20 +170,20 @@ export function Footer({ onNavigate }: FooterProps) {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col gap-3 border-t border-white/15 pt-6 text-xs text-slate-300 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-12 flex flex-col gap-3 border-t border-white/15 pt-6 text-sm text-slate-300 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} OpportunityForUs (OFU). Open to everyone.</p>
-          <div className="flex flex-wrap items-center gap-5">
+          <div className="flex flex-wrap items-center gap-6">
             <a
               href="/privacy"
               onClick={(e) => handleLink(e, '/privacy')}
-              className="inline-flex min-h-8 items-center hover:text-white underline underline-offset-4 decoration-slate-500 hover:decoration-[#FCA311]"
+              className="inline-flex min-h-10 items-center hover:text-white underline underline-offset-4 decoration-slate-500 hover:decoration-[#FCA311]"
             >
               Privacy Policy
             </a>
             <a
               href="/terms"
               onClick={(e) => handleLink(e, '/terms')}
-              className="inline-flex min-h-8 items-center hover:text-white underline underline-offset-4 decoration-slate-500 hover:decoration-[#FCA311]"
+              className="inline-flex min-h-10 items-center hover:text-white underline underline-offset-4 decoration-slate-500 hover:decoration-[#FCA311]"
             >
               Terms of Use
             </a>

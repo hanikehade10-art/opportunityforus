@@ -39,7 +39,7 @@ export function OpportunityDetailPage({
   onBack,
   onNavigate,
 }: OpportunityDetailPageProps) {
-  const { user, isVerified } = useAuth();
+  const { user, session, isVerified, profile } = useAuth();
   const [opportunity, setOpportunity] = useState<OpportunityDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -59,6 +59,9 @@ export function OpportunityDetailPage({
   const [reportTurnstileToken, setReportTurnstileToken] = useState('');
   const [reportTurnstileResetKey, setReportTurnstileResetKey] = useState(0);
 
+  const token = session?.access_token ?? '';
+  const selectedCategoriesKey = (profile?.selected_categories ?? []).join(',');
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -66,10 +69,13 @@ export function OpportunityDetailPage({
     setErrorMsg(null);
     setSaveFeedback(null);
 
-    fetch(`/api/opportunities/${encodeURIComponent(slug)}`)
+    fetch(`/api/opportunities/${encodeURIComponent(slug)}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
       .then(async (res) => {
         if (res.status === 404) {
           if (!cancelled) {
+            setOpportunity(null);
             setNotFound(true);
             setLoading(false);
           }
@@ -97,7 +103,7 @@ export function OpportunityDetailPage({
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [selectedCategoriesKey, slug, token]);
 
   useEffect(() => {
     if (isVerified && user?.id && opportunity?.slug) {
@@ -161,12 +167,12 @@ export function OpportunityDetailPage({
       <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8 space-y-6">
         <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
         <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 sm:p-8 space-y-4">
-          <h1 className="text-2xl font-semibold text-primary">
+          <h1 className="text-2xl font-semibold text-primary sm:text-3xl">
             This opportunity is no longer available
           </h1>
-          <p className="text-sm leading-relaxed text-ink-muted">
-            This opportunity may have been removed, is not published yet, or the
-            web address may be incorrect.
+          <p className="text-base leading-relaxed text-ink-muted">
+            This opportunity may have been removed, is not published yet, or
+            belongs to a category outside your current account preferences.
           </p>
           <a
             href="/explore"
@@ -174,7 +180,7 @@ export function OpportunityDetailPage({
               e.preventDefault();
               onNavigate('/explore');
             }}
-            className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
+            className="inline-flex min-h-12 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-6 py-3 text-base font-bold text-ink hover:bg-accent-hover"
           >
             <span>Explore Opportunities</span>
           </a>
@@ -229,7 +235,7 @@ export function OpportunityDetailPage({
               showOpenNow
             />
 
-            <p className="text-sm font-semibold text-[#FCA311]">
+            <p className="text-base font-semibold text-[#FCA311]">
               {opportunity.category?.name ?? 'General'}
               {opportunity.organisation?.name
                 ? ` · ${opportunity.organisation.name}`
@@ -238,14 +244,14 @@ export function OpportunityDetailPage({
             <h1 className="font-display text-2xl font-extrabold leading-tight text-white sm:text-4xl">
               {opportunity.title}
             </h1>
-            <p className="max-w-3xl text-base leading-relaxed text-slate-200">
+            <p className="max-w-3xl text-base leading-relaxed text-slate-200 sm:text-lg">
               {opportunity.summary}
             </p>
           </div>
 
           {/* Tags */}
           {opportunity.tags.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-slate-200">
               <span className="font-semibold text-white">Tags:</span>
               {opportunity.tags.map((tag, idx) => (
                 <span key={tag.id}>
@@ -255,7 +261,7 @@ export function OpportunityDetailPage({
                       e.preventDefault();
                       onNavigate(`/explore?tag=${encodeURIComponent(tag.slug)}`);
                     }}
-                    className="hover:text-[#FCA311] hover:underline underline-offset-4"
+                    className="inline-block py-1 hover:text-[#FCA311] hover:underline underline-offset-4"
                   >
                     {tag.name}
                   </a>
@@ -303,7 +309,7 @@ export function OpportunityDetailPage({
             href={opportunity.apply_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-6 py-3 text-base font-bold text-ink hover:bg-accent-hover"
           >
             <span>
               {opportunity.labels.isExpired
@@ -329,7 +335,7 @@ export function OpportunityDetailPage({
             type="button"
             onClick={() => setReportOpen((prev) => !prev)}
             aria-expanded={reportOpen}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-canvas px-4 py-2.5 text-sm font-semibold text-ink hover:text-primary cursor-pointer"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-canvas px-4 py-2.5 text-base font-semibold text-ink hover:text-primary cursor-pointer"
           >
             <Flag className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Report this listing</span>
@@ -339,7 +345,7 @@ export function OpportunityDetailPage({
         {saveFeedback && (
           <div
             role={saveFeedback.action === 'error' ? 'alert' : 'status'}
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border px-3.5 py-2.5 text-xs font-medium ${
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border px-4 py-3 text-sm font-medium ${
               saveFeedback.action === 'saved'
                 ? 'border-verified/40 bg-verified-surface text-primary'
                 : saveFeedback.action === 'error'
@@ -355,7 +361,7 @@ export function OpportunityDetailPage({
                   e.preventDefault();
                   onNavigate('/saved');
                 }}
-                className="font-semibold text-primary underline underline-offset-4 whitespace-nowrap"
+                className="font-semibold text-primary underline underline-offset-4 whitespace-nowrap py-1"
               >
                 Open Saved page
               </a>
@@ -366,7 +372,7 @@ export function OpportunityDetailPage({
         {opportunity.labels.isExpired && (
           <p
             role="note"
-            className="rounded-[var(--radius-control)] border border-hairline bg-canvas px-3.5 py-2.5 text-xs font-semibold text-primary"
+            className="rounded-[var(--radius-control)] border border-hairline bg-canvas px-4 py-3 text-sm font-semibold text-primary"
           >
             This opportunity has expired. Its application deadline has passed, though
             these details remain available for reference.
@@ -376,7 +382,7 @@ export function OpportunityDetailPage({
         {isNotOpenYet && (
           <p
             role="note"
-            className="rounded-[var(--radius-control)] border border-primary/35 bg-surface-white px-3.5 py-2.5 text-xs font-semibold text-ink"
+            className="rounded-[var(--radius-control)] border border-primary/35 bg-surface-white px-4 py-3 text-sm font-semibold text-ink"
           >
             Applications are not open yet. They open on {opensDateOnly}
             {opportunity.deadline_timezone
@@ -387,7 +393,7 @@ export function OpportunityDetailPage({
           </p>
         )}
 
-        <p className="text-xs leading-relaxed text-ink-muted">
+        <p className="text-sm leading-relaxed text-ink-muted">
           Applications are handled strictly on the publishing organisation’s own
           website. OpportunityForUs does not collect applications or guarantee
           selection.
@@ -495,101 +501,102 @@ export function OpportunityDetailPage({
       {/* Two-Column Detail Content */}
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         <div className="lg:col-span-8 space-y-6">
-          <section className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-3">
-            <h2 className="text-xl font-semibold text-primary">
+          <section className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 sm:p-7 space-y-3">
+            <h2 className="text-xl font-semibold text-primary sm:text-2xl">
               About this opportunity
             </h2>
             <FormattedText
               text={opportunity.description}
-              className="text-sm sm:text-base"
+              className="text-base sm:text-[17px] leading-relaxed"
             />
           </section>
 
-          <section className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-4">
-            <h2 className="text-xl font-semibold text-primary">
+          <section className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 sm:p-7 space-y-5">
+            <h2 className="text-xl font-semibold text-primary sm:text-2xl">
               Who can apply &amp; eligibility
             </h2>
-            <div className="space-y-4 text-sm leading-relaxed text-ink">
+            <div className="space-y-5 text-base sm:text-[17px] leading-relaxed text-ink">
               <div>
-                <h3 className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                <h3 className="font-sans text-sm font-bold uppercase tracking-wide text-primary/80">
                   Who can apply
                 </h3>
                 <FormattedText
                   text={opportunity.who_can_apply}
-                  className="mt-1.5"
+                  className="mt-2 text-base sm:text-[17px] leading-relaxed"
                 />
               </div>
-              <div className="border-t border-hairline pt-3">
-                <h3 className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              <div className="border-t border-hairline pt-4">
+                <h3 className="font-sans text-sm font-bold uppercase tracking-wide text-primary/80">
                   Eligibility requirements
                 </h3>
                 <FormattedText
                   text={opportunity.eligibility_text}
-                  className="mt-1.5"
+                  className="mt-2 text-base sm:text-[17px] leading-relaxed"
                 />
               </div>
-              <div className="border-t border-hairline pt-3">
-                <h3 className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              <div className="border-t border-hairline pt-4">
+                <h3 className="font-sans text-sm font-bold uppercase tracking-wide text-primary/80">
                   Required documents
                 </h3>
                 <FormattedText
                   text={opportunity.required_documents}
                   emptyFallback="Not specified by the publisher."
-                  className="mt-1.5"
+                  className="mt-2 text-base sm:text-[17px] leading-relaxed"
                 />
               </div>
             </div>
           </section>
 
-          <section className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-4">
-            <h2 className="text-xl font-semibold text-primary">
+          <section className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 sm:p-7 space-y-5">
+            <h2 className="text-xl font-semibold text-primary sm:text-2xl">
               Benefits, funding &amp; how to apply
             </h2>
-            <div className="space-y-4 text-sm leading-relaxed text-ink">
+            <div className="space-y-5 text-base sm:text-[17px] leading-relaxed text-ink">
               <div>
-                <h3 className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                <h3 className="font-sans text-sm font-bold uppercase tracking-wide text-primary/80">
                   Benefits
                 </h3>
                 <FormattedText
                   text={opportunity.benefits_text}
                   emptyFallback="See the official listing for full benefit details."
-                  className="mt-1.5"
+                  className="mt-2 text-base sm:text-[17px] leading-relaxed"
                 />
               </div>
-              <div className="border-t border-hairline pt-3">
-                <h3 className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              <div className="border-t border-hairline pt-4">
+                <h3 className="font-sans text-sm font-bold uppercase tracking-wide text-primary/80">
                   Funding or reward
                 </h3>
-                <p className="mt-1 font-medium text-primary">
+                <p className="mt-1.5 font-semibold text-primary">
                   {formatFundingText(opportunity)}
                 </p>
               </div>
-              <div className="border-t border-hairline pt-3 space-y-2">
-                <h3 className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              <div className="border-t border-hairline pt-4 space-y-3">
+                <h3 className="font-sans text-sm font-bold uppercase tracking-wide text-primary/80">
                   Application instructions
                 </h3>
                 <FormattedText
                   text={opportunity.application_instructions}
                   emptyFallback="Review the eligibility details and required documents above, then use the “Apply on the official site” button to submit your application directly with the publisher."
+                  className="text-base sm:text-[17px] leading-relaxed"
                 />
-                <div className="flex flex-wrap gap-4 pt-1 text-xs">
+                <div className="flex flex-wrap gap-3 pt-2 text-sm">
                   <a
                     href={opportunity.source_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-semibold text-primary underline underline-offset-4"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2 font-semibold text-primary hover:border-primary/40 underline underline-offset-4"
                   >
                     <span>View original source</span>
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
                   </a>
                   <a
                     href={opportunity.apply_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-semibold text-primary underline underline-offset-4"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2 font-semibold text-primary hover:border-primary/40 underline underline-offset-4"
                   >
                     <span>Official application link</span>
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
                   </a>
                 </div>
               </div>
@@ -601,47 +608,47 @@ export function OpportunityDetailPage({
         <aside className="lg:col-span-4 space-y-6">
           <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-4">
             <div className="space-y-1">
-              <h2 className="font-sans text-base font-semibold text-primary">
+              <h2 className="font-sans text-lg font-semibold text-primary">
                 Key details
               </h2>
               {opensText && (
-                <p className="text-xs font-semibold text-primary">
+                <p className="text-sm font-semibold text-primary">
                   {formatOpeningAndDeadlineSummary(opportunity)}
                 </p>
               )}
             </div>
-            <dl className="space-y-3 text-sm">
+            <dl className="space-y-3.5 text-base">
               {opensText && (
-                <div className="border-b border-hairline pb-2.5">
-                  <dt className="text-xs font-semibold text-ink-muted">
+                <div className="border-b border-hairline pb-3">
+                  <dt className="text-sm font-semibold text-ink-muted">
                     Applications open
                   </dt>
-                  <dd className="mt-0.5 font-medium text-ink">{opensText}</dd>
+                  <dd className="mt-1 font-medium text-ink">{opensText}</dd>
                 </div>
               )}
-              <div className="border-b border-hairline pb-2.5">
-                <dt className="text-xs font-semibold text-ink-muted">Deadline</dt>
-                <dd className="mt-0.5 font-medium text-ink">
+              <div className="border-b border-hairline pb-3">
+                <dt className="text-sm font-semibold text-ink-muted">Deadline</dt>
+                <dd className="mt-1 font-medium text-ink">
                   {formatDeadlineText(opportunity)}
                 </dd>
               </div>
-              <div className="border-b border-hairline pb-2.5">
-                <dt className="text-xs font-semibold text-ink-muted">Duration</dt>
-                <dd className="mt-0.5 text-ink">
+              <div className="border-b border-hairline pb-3">
+                <dt className="text-sm font-semibold text-ink-muted">Duration</dt>
+                <dd className="mt-1 text-ink">
                   {opportunity.duration_text || 'Not specified by the publisher'}
                 </dd>
               </div>
-              <div className="border-b border-hairline pb-2.5">
-                <dt className="text-xs font-semibold text-ink-muted">Format</dt>
-                <dd className="mt-0.5 text-ink">
+              <div className="border-b border-hairline pb-3">
+                <dt className="text-sm font-semibold text-ink-muted">Format</dt>
+                <dd className="mt-1 text-ink">
                   {formatFormatLabel(opportunity.format)}
                 </dd>
               </div>
-              <div className="border-b border-hairline pb-2.5">
-                <dt className="text-xs font-semibold text-ink-muted">
+              <div className="border-b border-hairline pb-3">
+                <dt className="text-sm font-semibold text-ink-muted">
                   Location &amp; eligible countries
                 </dt>
-                <dd className="mt-0.5 text-ink">
+                <dd className="mt-1 text-ink">
                   {formatLocationOrCountries(opportunity)}
                   {!opportunity.is_worldwide &&
                   opportunity.eligible_countries.length > 0
@@ -649,27 +656,19 @@ export function OpportunityDetailPage({
                     : ''}
                 </dd>
               </div>
-              <div className="border-b border-hairline pb-2.5">
-                <dt className="text-xs font-semibold text-ink-muted">
-                  Published date
-                </dt>
-                <dd className="mt-0.5 text-ink">
-                  {formatShortDate(opportunity.published_at)}
-                </dd>
-              </div>
-              <div className="border-b border-hairline pb-2.5">
-                <dt className="text-xs font-semibold text-ink-muted">
+              <div className="border-b border-hairline pb-3">
+                <dt className="text-sm font-semibold text-ink-muted">
                   Last updated
                 </dt>
-                <dd className="mt-0.5 text-ink">
+                <dd className="mt-1 text-ink">
                   {formatShortDate(opportunity.updated_at)}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold text-ink-muted">
+                <dt className="text-sm font-semibold text-ink-muted">
                   Last checked
                 </dt>
-                <dd className="mt-0.5 text-ink">
+                <dd className="mt-1 text-ink">
                   {formatShortDate(opportunity.last_checked_at)}
                 </dd>
               </div>
@@ -678,33 +677,33 @@ export function OpportunityDetailPage({
 
           {/* Publisher & Verification Status */}
           <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-4">
-            <h2 className="font-sans text-base font-semibold text-primary">
+            <h2 className="font-sans text-lg font-semibold text-primary">
               Publisher &amp; review status
             </h2>
 
             {opportunity.organisation && (
-              <div className="space-y-2 text-sm">
+              <div className="space-y-2.5 text-base">
                 <p className="font-semibold text-primary">
                   {opportunity.organisation.name}
                 </p>
                 {opportunity.organisation.description && (
-                  <p className="text-ink-muted leading-relaxed">
+                  <p className="text-sm sm:text-base text-ink-muted leading-relaxed">
                     {opportunity.organisation.description}
                   </p>
                 )}
                 {opportunity.organisation.contact_email && (
-                  <p className="text-xs text-ink-muted break-all">
+                  <p className="text-sm text-ink-muted break-all">
                     Contact: {opportunity.organisation.contact_email}
                   </p>
                 )}
                 {opportunity.organisation.website && (
-                  <p className="text-xs text-ink-muted break-all">
+                  <p className="text-sm text-ink-muted break-all">
                     Website:{' '}
                     <a
                       href={opportunity.organisation.website}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-primary underline underline-offset-4"
+                      className="inline-block py-1 text-primary underline underline-offset-4"
                     >
                       {opportunity.organisation.website}
                     </a>
@@ -713,7 +712,7 @@ export function OpportunityDetailPage({
               </div>
             )}
 
-            <div className="border-t border-hairline pt-3 text-xs leading-relaxed text-ink-muted space-y-1.5">
+            <div className="border-t border-hairline pt-3 text-sm leading-relaxed text-ink-muted space-y-1.5">
               {opportunity.is_verified ? (
                 <p className="flex items-start gap-2 font-medium text-primary">
                   <ShieldCheck

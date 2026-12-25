@@ -154,9 +154,76 @@ textarea {
   animation-play-state: paused;
 }
 
+/* Subtle in-place 3D float, sway & occasional sparkle accents */
+@keyframes ofu-float-sway {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0) rotate(2deg);
+  }
+}
+
+@keyframes ofu-float-sway-alt {
+  0%,
+  100% {
+    transform: translate3d(0, -3px, 0) rotate(1.5deg);
+  }
+  50% {
+    transform: translate3d(0, 6px, 0) rotate(-2deg);
+  }
+}
+
+@keyframes ofu-sparkle {
+  0%,
+  64%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.75) rotate(0deg);
+  }
+  76% {
+    opacity: 1;
+    transform: scale(1.18) rotate(18deg);
+  }
+  88% {
+    opacity: 0.35;
+    transform: scale(0.85) rotate(32deg);
+  }
+}
+
+.ofu-float-sway {
+  animation: ofu-float-sway 6.8s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.ofu-float-sway-alt {
+  animation: ofu-float-sway-alt 7.6s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.ofu-sparkle {
+  animation: ofu-sparkle 4.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.ofu-sparkle-delay {
+  animation: ofu-sparkle 5.6s ease-in-out 2.1s infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ofu-marquee-track {
+  .ofu-marquee-track,
+  .ofu-float-sway,
+  .ofu-float-sway-alt,
+  .ofu-sparkle,
+  .ofu-sparkle-delay {
     animation: none;
     transform: none;
   }
 }
+

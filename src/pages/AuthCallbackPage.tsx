@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 import { BackButton } from '../components/BackButton';
 import { BrandLogo } from '../components/BrandLogo';
+import { CategoryOnboardingCard } from '../components/CategoryOnboardingCard';
 import { useAuth } from '../context/AuthContext';
 import { getSupabaseBrowserClient } from '../lib/supabaseClient';
 import { toFriendlyAuthError } from '../lib/authErrors';
@@ -30,7 +31,7 @@ export function AuthCallbackPage({
   onBack,
   onNavigate,
 }: AuthCallbackPageProps) {
-  const { refreshAccount, isVerified } = useAuth();
+  const { refreshAccount, isVerified, profile, role } = useAuth();
   const [status, setStatus] = useState<'checking' | 'verified' | 'error'>(
     'checking'
   );
@@ -146,22 +147,30 @@ export function AuthCallbackPage({
   }, [onNavigate, refreshAccount]);
 
   const effectiveStatus = isVerified ? 'verified' : status;
+  const needsOnboarding =
+    effectiveStatus === 'verified' &&
+    role === 'user' &&
+    (profile?.selected_categories?.length ?? 0) === 0;
 
   return (
-    <div className="mx-auto max-w-md px-4 py-8 sm:px-6 sm:py-12 space-y-6">
+    <div
+      className={`mx-auto px-4 py-8 sm:px-6 sm:py-12 space-y-6 ${
+        needsOnboarding ? 'max-w-3xl' : 'max-w-lg'
+      }`}
+    >
       <BackButton hasPreviousPage={hasPreviousPage} onBack={onBack} />
 
       <div className="overflow-hidden rounded-[var(--radius-card)] border border-hairline bg-white shadow-[0_12px_32px_-20px_rgba(11,31,68,0.2)]">
         <div className="surface-primary ofu-navy-band px-6 py-4">
           <BrandLogo variant="light" size="sm" />
         </div>
-        <div className="p-6 sm:p-8 space-y-4">
+        <div className="p-6 sm:p-8 space-y-5">
         {effectiveStatus === 'checking' ? (
           <>
             <h1 className="text-2xl font-semibold text-primary">
               Completing sign-in...
             </h1>
-            <p className="text-sm text-ink-muted">
+            <p className="text-base text-ink-muted">
               Please wait a moment while we confirm your account.
             </p>
           </>
@@ -173,25 +182,33 @@ export function AuthCallbackPage({
                 Your account is ready
               </h1>
             </div>
-            <p className="text-sm leading-relaxed text-ink">
+            <p className="text-base leading-relaxed text-ink">
               Your email is confirmed and your OpportunityForUs session is active.
             </p>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => onNavigate('/dashboard')}
-                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
-              >
-                Go to Dashboard
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('/explore')}
-                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-primary px-5 py-2.5 text-sm font-semibold text-surface-white hover:bg-primary-hover cursor-pointer"
-              >
-                Explore Opportunities
-              </button>
-            </div>
+            {needsOnboarding ? (
+              <CategoryOnboardingCard
+                onSaved={() => {
+                  void refreshAccount().then(() => onNavigate('/dashboard'));
+                }}
+              />
+            ) : (
+              <div className="flex flex-wrap gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/dashboard')}
+                  className="inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] bg-accent px-6 py-3 text-base font-bold text-ink hover:bg-accent-hover cursor-pointer"
+                >
+                  Go to Dashboard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/explore')}
+                  className="inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] bg-primary px-6 py-3 text-base font-semibold text-surface-white hover:bg-primary-hover cursor-pointer"
+                >
+                  Explore Opportunities
+                </button>
+              </div>
+            )}
           </>
         ) : (
           <>
@@ -201,21 +218,21 @@ export function AuthCallbackPage({
                 Could not complete sign-in
               </h1>
             </div>
-            <p className="text-sm leading-relaxed text-ink-muted">
+            <p className="text-base leading-relaxed text-ink-muted">
               {errorMsg}
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => onNavigate('/login')}
-                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
+                className="inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] bg-accent px-6 py-3 text-base font-bold text-ink hover:bg-accent-hover cursor-pointer"
               >
                 Return to Log in
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('/verify-email')}
-                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-primary px-5 py-2.5 text-sm font-semibold text-surface-white hover:bg-primary-hover cursor-pointer"
+                className="inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] bg-primary px-6 py-3 text-base font-semibold text-surface-white hover:bg-primary-hover cursor-pointer"
               >
                 Resend verification link
               </button>

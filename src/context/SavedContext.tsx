@@ -29,6 +29,7 @@ interface SavedContextValue {
   loading: boolean;
   savedItems: SavedOpportunityItem[];
   savedIds: Set<string>;
+  hiddenOutsideCategoriesCount: number;
   pendingIds: Set<string>;
   lastReaction: SaveReactionState | null;
   error: string | null;
@@ -44,10 +45,12 @@ interface SavedContextValue {
 const SavedContext = createContext<SavedContextValue | null>(null);
 
 export function SavedProvider({ children }: { children: ReactNode }) {
-  const { session, isVerified, refreshAccount } = useAuth();
+  const { session, isVerified, profile, refreshAccount } = useAuth();
   const [loading, setLoading] = useState(false);
   const [savedItems, setSavedItems] = useState<SavedOpportunityItem[]>([]);
   const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set());
+  const [hiddenOutsideCategoriesCount, setHiddenOutsideCategoriesCount] =
+    useState(0);
   const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
   const [lastReaction, setLastReaction] = useState<SaveReactionState | null>(
     null
@@ -56,6 +59,7 @@ export function SavedProvider({ children }: { children: ReactNode }) {
   const reactionTimerRef = useRef<number | null>(null);
 
   const token = session?.access_token ?? '';
+  const selectedCategoriesKey = (profile?.selected_categories ?? []).join(',');
 
   const triggerReaction = useCallback(
     (opportunityId: string, action: 'saved' | 'removed') => {
@@ -86,6 +90,7 @@ export function SavedProvider({ children }: { children: ReactNode }) {
     if (!isVerified || !token) {
       setSavedItems([]);
       setSavedIds(new Set());
+      setHiddenOutsideCategoriesCount(0);
       setError(null);
       setLoading(false);
       return;
@@ -105,6 +110,7 @@ export function SavedProvider({ children }: { children: ReactNode }) {
         await refreshAccount();
         setSavedItems([]);
         setSavedIds(new Set());
+        setHiddenOutsideCategoriesCount(0);
         return;
       }
 
@@ -116,9 +122,11 @@ export function SavedProvider({ children }: { children: ReactNode }) {
       const json = (await res.json()) as {
         items: SavedOpportunityItem[];
         ids: string[];
+        hiddenOutsideCategoriesCount?: number;
       };
       setSavedItems(json.items ?? []);
       setSavedIds(new Set(json.ids ?? []));
+      setHiddenOutsideCategoriesCount(json.hiddenOutsideCategoriesCount ?? 0);
     } catch {
       setError('Unable to load your saved opportunities right now.');
     } finally {
@@ -128,7 +136,7 @@ export function SavedProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refreshSaved();
-  }, [refreshSaved]);
+  }, [refreshSaved, selectedCategoriesKey]);
 
   const isSaved = useCallback(
     (opportunityId: string) => savedIds.has(opportunityId),
@@ -261,6 +269,7 @@ export function SavedProvider({ children }: { children: ReactNode }) {
         loading,
         savedItems,
         savedIds,
+        hiddenOutsideCategoriesCount,
         pendingIds,
         lastReaction,
         error,

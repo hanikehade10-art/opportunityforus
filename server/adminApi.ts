@@ -20,10 +20,25 @@ import {
 } from '../src/types/admin';
 import { OpportunityFormat, OpportunityStatus } from '../src/types/opportunity';
 import { expireOverdueOpportunitiesIfNeeded } from './opportunitiesApi';
+import { dispatchPublishedOpportunityNotifications } from './notificationsApi';
 
 const OPPORTUNITY_IMAGES_BUCKET = 'opportunity-images';
 const MAX_UPLOAD_IMAGE_BYTES = 5 * 1024 * 1024;
 const TARGET_WEBP_MAX_BYTES = 80 * 1024;
+
+function getAdminRequestOrigin(req: Request): string {
+  const configured = process.env.APP_URL?.trim();
+  if (configured && !configured.startsWith('YOUR_') && !configured.startsWith('MY_')) {
+    return configured.replace(/\/+$/, '');
+  }
+  const proto =
+    (req.headers['x-forwarded-proto'] as string)?.split(',')[0] ||
+    req.protocol ||
+    'https';
+  const host =
+    req.headers['x-forwarded-host'] || req.headers.host || 'opportunityforus.tech';
+  return `${proto}://${host}`.replace(/\/+$/, '');
+}
 
 function getConfiguredSupabaseOrigin(): string | null {
   const raw = (
@@ -1233,6 +1248,13 @@ export async function createAdminOpportunity(
     });
   }
 
+  if (created.status === 'published') {
+    await dispatchPublishedOpportunityNotifications(
+      String(created.id),
+      getAdminRequestOrigin(req)
+    ).catch(() => {});
+  }
+
   return {
     ok: true,
     status: 201,
@@ -1477,6 +1499,13 @@ export async function updateAdminOpportunity(
     });
   }
 
+  if (prevStatus !== 'published' && nextStatus === 'published') {
+    await dispatchPublishedOpportunityNotifications(
+      id,
+      getAdminRequestOrigin(req)
+    ).catch(() => {});
+  }
+
   return {
     ok: true,
     data: { id: String(updated.id), slug: String(updated.slug) },
@@ -1563,6 +1592,13 @@ export async function updateAdminOpportunityStatus(
     targetId: id,
     reason: reason || `Changed status from ${String(existing.status)} to ${status}`,
   });
+
+  if (String(existing.status) !== 'published' && status === 'published') {
+    await dispatchPublishedOpportunityNotifications(
+      id,
+      getAdminRequestOrigin(req)
+    ).catch(() => {});
+  }
 
   return { ok: true, data: { id, status } };
 }

@@ -5,6 +5,14 @@ import {
   createSupabaseUserClient,
 } from './supabaseAdmin';
 import {
+  DirectoryViewerContext,
+  canViewerSeeCategorySlug,
+  extractValidCategorySlugsBestEffort,
+  filterCategoriesForViewer,
+  isViewerCategoryRestricted,
+  normalizeCategorySelection,
+} from './categoryPersonalisation';
+import {
   RawOpportunityRow,
   SUMMARY_SELECT,
   SUMMARY_SELECT_BASE,
@@ -24,8 +32,20 @@ import {
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const PROFILE_SELECT_FIELDS =
-  'id, display_name, country, interests, skills, professions, preferred_locations, education_level, field_of_study, institution, created_at';
+const PROFILE_SELECT_FIELDS_BASE =
+  'id, display_name, country, interests, notification_preferences, skills, professions, preferred_locations, education_level, field_of_study, institution, created_at';
+
+const PROFILE_SELECT_FIELDS_FULL = `${PROFILE_SELECT_FIELDS_BASE}, selected_categories`;
+
+function isMissingSelectedCategoriesColumn(
+  err: { code?: string; message?: string } | null | undefined
+): boolean {
+  if (!err) return false;
+  return (
+    (err.code === '42703' || err.code === 'PGRST204') &&
+    /selected_categories/i.test(err.message ?? '')
+  );
+}
 
 function sanitizeString(value: unknown, maxLen: number): string {
   if (typeof value !== 'string') return '';
@@ -68,6 +88,12 @@ export interface EditableProfilePayload {
   display_name: string;
   country: string | null;
   interests: string[];
+  selected_categories: string[];
+  notification_preferences: {
+    email_updates: boolean;
+    deadline_reminders: boolean;
+    push_updates: boolean;
+  };
   skills: string[];
   professions: string[];
   preferred_locations: string[];
@@ -75,6 +101,16 @@ export interface EditableProfilePayload {
   field_of_study: string | null;
   institution: string | null;
   created_at: string | null;
+}
+
+function parseNotificationPrefs(raw: unknown) {
+  const obj =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    email_updates: obj.email_updates === true,
+    deadline_reminders: obj.deadline_reminders === true,
+    push_updates: obj.push_updates === true,
+  };
 }
 
 export async function updateAuthenticatedProfile(
@@ -106,8 +142,31 @@ export async function updateAuthenticatedProfile(
     };
   }
 
+  let selectedCategories = auth.data.profile.selected_categories;
+  let interests = sanitizeStringArray(body.interests, 20, 60);
+
+  if (body.selected_categories !== undefined) {
+    const catCheck = normalizeCategorySelection(body.selected_categories, {
+      required: true,
+    });
+    if (!catCheck.ok) {
+      return {
+        ok: false,
+        status: 400,
+        code: catCheck.code,
+        message: catCheck.message,
+      };
+    }
+    selectedCategories = catCheck.slugs;
+    interests = catCheck.names;
+  } else if (body.interests !== undefined) {
+    const inferred = extractValidCategorySlugsBestEffort(interests);
+    if (inferred.length > 0) {
+      selectedCategories = inferred;
+    }
+  }
+
   const country = sanitizeNullableString(body.country, 80);
-  const interests = sanitizeStringArray(body.interests, 20, 60);
   const skills = sanitizeStringArray(body.skills, 30, 60);
   const professions = sanitizeStringArray(body.professions, 20, 60);
   const preferredLocations = sanitizeStringArray(
@@ -121,22 +180,37 @@ export async function updateAuthenticatedProfile(
   const fieldOfStudy = sanitizeNullableString(body.field_of_study, 100);
   const institution = sanitizeNullableString(body.institution, 120);
 
-  const { data: updated, error } = await userClient
+  const updatePayload: Record<string, unknown> = {
+    display_name: displayName,
+    country,
+    interests,
+    selected_categories: selectedCategories,
+    skills,
+    professions,
+    preferred_locations: preferredLocations,
+    education_level: educationLevel,
+    field_of_study: fieldOfStudy,
+    institution,
+  };
+
+  let { data: updated, error } = await userClient
     .from('profiles')
-    .update({
-      display_name: displayName,
-      country,
-      interests,
-      skills,
-      professions,
-      preferred_locations: preferredLocations,
-      education_level: educationLevel,
-      field_of_study: fieldOfStudy,
-      institution,
-    })
+    .update(updatePayload)
     .eq('id', auth.data.user.id)
-    .select(PROFILE_SELECT_FIELDS)
+    .select(PROFILE_SELECT_FIELDS_FULL)
     .single();
+
+  if (error && isMissingSelectedCategoriesColumn(error)) {
+    const { selected_categories: _unused, ...fallbackPayload } = updatePayload;
+    const retry = await userClient
+      .from('profiles')
+      .update(fallbackPayload)
+      .eq('id', auth.data.user.id)
+      .select(PROFILE_SELECT_FIELDS_BASE)
+      .single();
+    updated = retry.data as typeof updated;
+    error = retry.error;
+  }
 
   if (error || !updated) {
     return {
@@ -147,28 +221,54 @@ export async function updateAuthenticatedProfile(
     };
   }
 
+  const updatedRow = updated as unknown as Record<string, unknown>;
+  const savedSelectedCategories =
+    extractValidCategorySlugsBestEffort(updatedRow.selected_categories).length > 0
+      ? extractValidCategorySlugsBestEffort(updatedRow.selected_categories)
+      : selectedCategories;
+
   return {
     ok: true,
     data: {
       profile: {
-        display_name: updated.display_name ?? displayName,
-        country: updated.country ?? null,
-        interests: Array.isArray(updated.interests)
-          ? (updated.interests as string[])
+        display_name:
+          typeof updatedRow.display_name === 'string'
+            ? updatedRow.display_name
+            : displayName,
+        country:
+          typeof updatedRow.country === 'string' ? updatedRow.country : null,
+        interests: Array.isArray(updatedRow.interests)
+          ? (updatedRow.interests as string[])
+          : interests,
+        selected_categories: savedSelectedCategories,
+        notification_preferences: parseNotificationPrefs(
+          updatedRow.notification_preferences
+        ),
+        skills: Array.isArray(updatedRow.skills)
+          ? (updatedRow.skills as string[])
           : [],
-        skills: Array.isArray(updated.skills)
-          ? (updated.skills as string[])
+        professions: Array.isArray(updatedRow.professions)
+          ? (updatedRow.professions as string[])
           : [],
-        professions: Array.isArray(updated.professions)
-          ? (updated.professions as string[])
+        preferred_locations: Array.isArray(updatedRow.preferred_locations)
+          ? (updatedRow.preferred_locations as string[])
           : [],
-        preferred_locations: Array.isArray(updated.preferred_locations)
-          ? (updated.preferred_locations as string[])
-          : [],
-        education_level: updated.education_level ?? null,
-        field_of_study: updated.field_of_study ?? null,
-        institution: updated.institution ?? null,
-        created_at: updated.created_at ?? null,
+        education_level:
+          typeof updatedRow.education_level === 'string'
+            ? updatedRow.education_level
+            : null,
+        field_of_study:
+          typeof updatedRow.field_of_study === 'string'
+            ? updatedRow.field_of_study
+            : null,
+        institution:
+          typeof updatedRow.institution === 'string'
+            ? updatedRow.institution
+            : null,
+        created_at:
+          typeof updatedRow.created_at === 'string'
+            ? updatedRow.created_at
+            : null,
       },
     },
   };
@@ -227,7 +327,13 @@ async function fetchSavedRowsForUser(
 
 export async function getSavedOpportunities(
   req: Request
-): Promise<ApiResult<{ items: SavedOpportunityItem[]; ids: string[] }>> {
+): Promise<
+  ApiResult<{
+    items: SavedOpportunityItem[];
+    ids: string[];
+    hiddenOutsideCategoriesCount: number;
+  }>
+> {
   const auth = await verifyAuthenticatedAccount(req);
   if (!auth.ok) {
     return auth;
@@ -243,11 +349,24 @@ export async function getSavedOpportunities(
     };
   }
 
+  const viewer: DirectoryViewerContext = {
+    userId: auth.data.user.id,
+    role: auth.data.role,
+    accessToken: auth.accessToken,
+    selectedCategories: auth.data.profile.selected_categories,
+  };
+
+  const visibleItems = res.items.filter((entry) =>
+    canViewerSeeCategorySlug(entry.opportunity.category?.slug, viewer)
+  );
+  const hiddenOutsideCategoriesCount = res.items.length - visibleItems.length;
+
   return {
     ok: true,
     data: {
-      items: res.items,
-      ids: res.items.map((entry) => entry.opportunity.id),
+      items: visibleItems,
+      ids: visibleItems.map((entry) => entry.opportunity.id),
+      hiddenOutsideCategoriesCount,
     },
   };
 }
@@ -511,8 +630,17 @@ export async function getDashboardSummary(
     return auth;
   }
 
-  const anon = createSupabaseAnonClient();
-  if (!anon) {
+  const viewer: DirectoryViewerContext = {
+    userId: auth.data.user.id,
+    role: auth.data.role,
+    accessToken: auth.accessToken,
+    selectedCategories: auth.data.profile.selected_categories,
+  };
+  const restricted = isViewerCategoryRestricted(viewer);
+
+  const directoryClient =
+    createSupabaseUserClient(auth.accessToken) ?? createSupabaseAnonClient();
+  if (!directoryClient) {
     return {
       ok: false,
       status: 503,
@@ -532,25 +660,87 @@ export async function getDashboardSummary(
 
   await expireOverdueOpportunitiesIfNeeded();
 
+  const [savedRes, categoriesRes] = await Promise.all([
+    fetchSavedRowsForUser(auth.accessToken, auth.data.user.id),
+    directoryClient
+      .from('categories')
+      .select('id, name, slug, description, sort_order')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true }),
+  ]);
+
+  if (savedRes.error || categoriesRes.error) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'DASHBOARD_LOAD_FAILED',
+      message: 'Unable to load your dashboard right now. Please try again.',
+    };
+  }
+
+  const allCategories = ((categoriesRes.data ?? []) as CategoryRecord[]).map(
+    (c) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      description: c.description ?? '',
+      sort_order: c.sort_order ?? 0,
+    })
+  );
+  const visibleCategories = filterCategoriesForViewer(allCategories, viewer);
+  const visibleSavedItems = savedRes.items.filter((entry) =>
+    canViewerSeeCategorySlug(entry.opportunity.category?.slug, viewer)
+  );
+  const hiddenSavedCount = savedRes.items.length - visibleSavedItems.length;
+
+  if (restricted && visibleCategories.length === 0) {
+    return {
+      ok: true,
+      data: {
+        savedCount: 0,
+        closingSoon: [],
+        recommended: [],
+        hasProfilePreferences: false,
+        newThisWeek: [],
+        upcomingDeadlines: [],
+        recentlyViewed: [],
+        latest: [],
+        categories: [],
+        totalPublishedCount: 0,
+        selectedCategories: auth.data.profile.selected_categories,
+        hiddenSavedCount,
+      },
+    };
+  }
+
+  const allowedCategoryIds = visibleCategories.map((c) => c.id);
   const activeFilter = buildActiveDeadlineOrFilter();
 
   const fetchPublished = async () => {
-    const withOpens = await anon
+    let q = directoryClient
       .from('opportunities')
       .select(`${SUMMARY_SELECT}, who_can_apply`)
       .eq('status', 'published')
       .or(activeFilter)
       .order('published_at', { ascending: false })
       .limit(120);
+    if (restricted) {
+      q = q.in('category_id', allowedCategoryIds);
+    }
 
+    const withOpens = await q;
     if (withOpens.error && isMissingOptionalSchemaColumnError(withOpens.error)) {
-      return anon
+      let fallbackQ = directoryClient
         .from('opportunities')
         .select(`${SUMMARY_SELECT_BASE}, who_can_apply`)
         .eq('status', 'published')
         .or(activeFilter)
         .order('published_at', { ascending: false })
         .limit(120);
+      if (restricted) {
+        fallbackQ = fallbackQ.in('category_id', allowedCategoryIds);
+      }
+      return fallbackQ;
     }
     return withOpens;
   };
@@ -559,36 +749,38 @@ export async function getDashboardSummary(
     if (recentSlugs.length === 0) {
       return { data: [], error: null };
     }
-    const withOpens = await anon
+    let q = directoryClient
       .from('opportunities')
       .select(SUMMARY_SELECT)
       .eq('status', 'published')
       .or(activeFilter)
       .in('slug', recentSlugs);
+    if (restricted) {
+      q = q.in('category_id', allowedCategoryIds);
+    }
+    const withOpens = await q;
 
     if (withOpens.error && isMissingOptionalSchemaColumnError(withOpens.error)) {
-      return anon
+      let fallbackQ = directoryClient
         .from('opportunities')
         .select(SUMMARY_SELECT_BASE)
         .eq('status', 'published')
         .or(activeFilter)
         .in('slug', recentSlugs);
+      if (restricted) {
+        fallbackQ = fallbackQ.in('category_id', allowedCategoryIds);
+      }
+      return fallbackQ;
     }
     return withOpens;
   };
 
-  const [savedRes, publishedRes, categoriesRes, recentRes] = await Promise.all([
-    fetchSavedRowsForUser(auth.accessToken, auth.data.user.id),
+  const [publishedRes, recentRes] = await Promise.all([
     fetchPublished(),
-    anon
-      .from('categories')
-      .select('id, name, slug, description, sort_order')
-      .eq('is_active', true)
-      .order('sort_order', { ascending: true }),
     fetchRecent(),
   ]);
 
-  if (savedRes.error || publishedRes.error) {
+  if (publishedRes.error) {
     return {
       ok: false,
       status: 503,
@@ -601,10 +793,14 @@ export async function getDashboardSummary(
     RawOpportunityRow & { who_can_apply?: string }
   >;
 
-  const mappedPublished = rawPublished.map((row) => ({
-    summary: mapSummary(row),
-    whoCanApply: row.who_can_apply ?? '',
-  }));
+  const mappedPublished = rawPublished
+    .map((row) => ({
+      summary: mapSummary(row),
+      whoCanApply: row.who_can_apply ?? '',
+    }))
+    .filter(({ summary }) =>
+      canViewerSeeCategorySlug(summary.category?.slug, viewer)
+    );
 
   const activeItems = mappedPublished.filter(
     ({ summary }) => !summary.labels.isExpired
@@ -630,6 +826,7 @@ export async function getDashboardSummary(
   // Matching your interests (deterministic scoring on interests, skills, professions, country — no AI)
   const profile = auth.data.profile;
   const hasProfilePreferences =
+    profile.selected_categories.length > 0 ||
     profile.interests.length > 0 ||
     profile.skills.length > 0 ||
     profile.professions.length > 0 ||
@@ -647,8 +844,8 @@ export async function getDashboardSummary(
         .map((entry) => entry.summary)
     : [];
 
-  // Upcoming deadlines strictly from saved items (exclude expired)
-  const upcomingDeadlines = savedRes.items
+  // Upcoming deadlines strictly from visible saved items (exclude expired)
+  const upcomingDeadlines = visibleSavedItems
     .filter((entry) => !entry.opportunity.labels.isExpired)
     .sort((a, b) => {
       const aRolling = a.opportunity.is_rolling || !a.opportunity.deadline_at;
@@ -671,7 +868,10 @@ export async function getDashboardSummary(
     const bySlug = new Map<string, OpportunitySummary>();
     for (const raw of recentRes.data as unknown as RawOpportunityRow[]) {
       const mapped = mapSummary(raw);
-      if (!mapped.labels.isExpired) {
+      if (
+        !mapped.labels.isExpired &&
+        canViewerSeeCategorySlug(mapped.category?.slug, viewer)
+      ) {
         bySlug.set(mapped.slug, mapped);
       }
     }
@@ -680,20 +880,10 @@ export async function getDashboardSummary(
       .filter((item): item is OpportunitySummary => Boolean(item));
   }
 
-  const categories = ((categoriesRes.data ?? []) as CategoryRecord[]).map(
-    (c) => ({
-      id: c.id,
-      name: c.name,
-      slug: c.slug,
-      description: c.description ?? '',
-      sort_order: c.sort_order ?? 0,
-    })
-  );
-
   return {
     ok: true,
     data: {
-      savedCount: savedRes.items.length,
+      savedCount: visibleSavedItems.length,
       closingSoon,
       recommended,
       hasProfilePreferences,
@@ -701,8 +891,10 @@ export async function getDashboardSummary(
       upcomingDeadlines,
       recentlyViewed,
       latest,
-      categories,
+      categories: visibleCategories,
       totalPublishedCount: activeItems.length,
+      selectedCategories: auth.data.profile.selected_categories,
+      hiddenSavedCount,
     },
   };
 }

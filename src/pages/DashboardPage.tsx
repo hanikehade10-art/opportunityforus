@@ -13,6 +13,7 @@ import {
   UserCog,
 } from 'lucide-react';
 import { BackButton } from '../components/BackButton';
+import { CategoryOnboardingCard } from '../components/CategoryOnboardingCard';
 import { OpportunityCard } from '../components/OpportunityCard';
 import { OpportunitySearchBar } from '../components/OpportunitySearchBar';
 import { ProtectedRouteGate } from '../components/ProtectedRouteGate';
@@ -59,6 +60,12 @@ export function DashboardPage({
 
   const token = session?.access_token ?? '';
   const userId = user?.id;
+  const selectedCategoriesKey = (profile?.selected_categories ?? []).join(',');
+
+  useEffect(() => {
+    searchCacheRef.current.clear();
+    setInstantResults(null);
+  }, [userId, selectedCategoriesKey]);
 
   useEffect(() => {
     if (!isVerified || !token || !userId) {
@@ -112,9 +119,16 @@ export function DashboardPage({
     return () => {
       cancelled = true;
     };
-  }, [isVerified, refreshAccount, savedIds.size, token, userId]);
+  }, [
+    isVerified,
+    refreshAccount,
+    savedIds.size,
+    selectedCategoriesKey,
+    token,
+    userId,
+  ]);
 
-  // Instant debounced keyword preview (same lightweight endpoint as Explore)
+  // Instant debounced keyword preview (same lightweight endpoint as Explore, scoped to user's token)
   useEffect(() => {
     const q = searchDraft.trim();
     if (!q) {
@@ -123,7 +137,8 @@ export function DashboardPage({
       return;
     }
 
-    const cached = searchCacheRef.current.get(q);
+    const cacheKey = `${userId ?? 'anon'}:${selectedCategoriesKey}:${q}`;
+    const cached = searchCacheRef.current.get(cacheKey);
     if (cached) {
       setInstantResults(cached);
       setSearching(false);
@@ -136,6 +151,7 @@ export function DashboardPage({
       const sp = new URLSearchParams({ q, pageSize: '3' });
       fetch(`/api/opportunities?${sp.toString()}`, {
         signal: controller.signal,
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       })
         .then(async (res) => {
           if (!res.ok) return null;
@@ -149,7 +165,7 @@ export function DashboardPage({
                 searchCacheRef.current.delete(firstKey);
               }
             }
-            searchCacheRef.current.set(q, json);
+            searchCacheRef.current.set(cacheKey, json);
             setInstantResults(json);
           }
         })
@@ -167,7 +183,7 @@ export function DashboardPage({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [searchDraft]);
+  }, [searchDraft, selectedCategoriesKey, token, userId]);
 
   const handleSearchSubmit = (submittedQuery: string) => {
     const trimmed = submittedQuery.trim();
@@ -199,18 +215,33 @@ export function DashboardPage({
   const savedCount =
     savedItems.length > 0 ? savedItems.length : (dashboard?.savedCount ?? 0);
 
-  const categories: CategoryRecord[] =
-    dashboard?.categories && dashboard.categories.length > 0
-      ? dashboard.categories
-      : FALLBACK_CATEGORIES.map((c, idx) => ({
-          id: c.id,
-          name: c.name,
-          slug: c.id,
-          description: c.description,
-          sort_order: idx + 1,
-        }));
+  const userSelectedSlugs = profile?.selected_categories ?? [];
+  const isRestrictedUser = role === 'user';
+  const needsCategorySelection =
+    isRestrictedUser && !loading && userSelectedSlugs.length === 0;
 
-  // Quick chips under the search bar: Hackathons, Closing soon, Opens soon, Online, plus categories
+  const categories: CategoryRecord[] =
+    dashboard?.categories !== undefined
+      ? dashboard.categories
+      : isRestrictedUser
+        ? FALLBACK_CATEGORIES.filter((c) => userSelectedSlugs.includes(c.id)).map(
+            (c, idx) => ({
+              id: c.id,
+              name: c.name,
+              slug: c.id,
+              description: c.description,
+              sort_order: idx + 1,
+            })
+          )
+        : FALLBACK_CATEGORIES.map((c, idx) => ({
+            id: c.id,
+            name: c.name,
+            slug: c.id,
+            description: c.description,
+            sort_order: idx + 1,
+          }));
+
+  // Quick chips under the search bar: only show categories user actually selected
   const hasHackathonsInCategories = categories.some(
     (c) => c.slug === 'hackathons'
   );
@@ -218,10 +249,10 @@ export function DashboardPage({
     (c) => c.slug !== 'hackathons'
   );
 
-  // Missing profile details for"Make this yours" (education is never required or nagged)
+  // Missing profile details for "Make this yours" (education is never required or nagged)
   const missingProfileItems: Array<{ key: string; label: string }> = [];
-  if (!profile?.interests || profile.interests.length === 0) {
-    missingProfileItems.push({ key: 'interests', label: 'Interests' });
+  if (userSelectedSlugs.length === 0) {
+    missingProfileItems.push({ key: 'categories', label: 'Categories' });
   }
   if (!profile?.skills || profile.skills.length === 0) {
     missingProfileItems.push({ key: 'skills', label: 'Skills' });
@@ -231,6 +262,7 @@ export function DashboardPage({
   }
 
   const hasInterestsOrSkills =
+    userSelectedSlugs.length > 0 ||
     (profile?.interests?.length ?? 0) > 0 ||
     (profile?.skills?.length ?? 0) > 0 ||
     (profile?.professions?.length ?? 0) > 0;
@@ -384,8 +416,8 @@ export function DashboardPage({
               </div>
             </div>
 
-            <div className="max-w-3xl space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+            <div className="max-w-3xl space-y-2.5">
+              <p className="text-sm font-semibold uppercase tracking-widest text-[#FCA311]">
                 Your Home Screen
               </p>
               <h1 className="font-display text-2xl font-extrabold text-white sm:text-4xl">
@@ -393,9 +425,9 @@ export function DashboardPage({
                   ? `Welcome back, ${profile.display_name}`
                   : 'Find your next opportunity'}
               </h1>
-              <p className="text-sm leading-relaxed text-slate-200 sm:text-base">
-                Search verified scholarships, grants, jobs, hackathons, and
-                training, or pick up where you left off.
+              <p className="text-base leading-relaxed text-slate-200 sm:text-lg">
+                Search verified opportunities inside your selected categories, or
+                pick up where you left off.
               </p>
             </div>
 
@@ -409,23 +441,25 @@ export function DashboardPage({
             >
               <div
                 aria-label="Quick filters"
-                className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 sm:flex-wrap sm:overflow-visible"
+                className="flex items-center gap-2.5 overflow-x-auto pb-1 pt-1 sm:flex-wrap sm:overflow-visible"
               >
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNavigate('/explore?category=hackathons')
-                  }
-                  className="inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-[#FCA311]/70 bg-[#FCA311] px-3.5 py-1.5 text-xs font-bold text-[#0B1F44] hover:bg-[#E5920A] cursor-pointer"
-                >
-                  Hackathons
-                </button>
+                {hasHackathonsInCategories && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onNavigate('/explore?category=hackathons')
+                    }
+                    className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] border border-[#FCA311]/70 bg-[#FCA311] px-4 py-2 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] cursor-pointer"
+                  >
+                    Hackathons
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() =>
                     onNavigate('/explore?deadline=closing_soon&sort=closing_soon')
                   }
-                  className="inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 cursor-pointer"
                 >
                   Closing soon
                 </button>
@@ -434,22 +468,19 @@ export function DashboardPage({
                   onClick={() =>
                     onNavigate('/explore?deadline=opens_soon&sort=opening_soon')
                   }
-                  className="inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 cursor-pointer"
                 >
                   Opens soon
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('/explore?format=online')}
-                  className="inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 cursor-pointer"
                 >
                   Online
                 </button>
 
-                {(hasHackathonsInCategories
-                  ? nonHackathonCategories
-                  : categories
-                ).map((cat) => (
+                {nonHackathonCategories.map((cat) => (
                   <button
                     key={cat.slug}
                     type="button"
@@ -458,7 +489,7 @@ export function DashboardPage({
                         `/explore?category=${encodeURIComponent(cat.slug)}`
                       )
                     }
-                    className="inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-white/20 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/15 cursor-pointer"
+                    className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] border border-white/20 bg-white/5 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-white/15 cursor-pointer"
                   >
                     {cat.name}
                   </button>
@@ -528,89 +559,95 @@ export function DashboardPage({
           {errorMsg && (
             <div
               role="alert"
-              className="rounded-[var(--radius-card)] border border-primary/40 bg-card p-4 text-sm text-primary"
+              className="rounded-[var(--radius-card)] border border-primary/40 bg-card p-4 text-base text-primary"
             >
               {errorMsg}
             </div>
           )}
 
-          {/* Compact"Make this yours" Profile Card */}
-          <section aria-label="Profile customisation">
-            <div className="rounded-[var(--radius-card)] border border-hairline bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(11,31,68,0.04)] flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <SlidersHorizontal
-                    className="h-4 w-4 text-[#FCA311]"
-                    aria-hidden="true"
-                  />
-                  <h2 className="font-display text-base font-bold text-[#0B1F44]">
-                    {missingProfileItems.length > 0
-                      ? 'Make this yours'
-                      : 'Your profile is personalised'}
-                  </h2>
-                </div>
-                {missingProfileItems.length > 0 ? (
-                  <p className="text-sm text-ink-muted">
-                    Add your{' '}
-                    <span className="font-semibold text-[#0B1F44]">
-                      {missingProfileItems.map((m) => m.label.toLowerCase()).join(', ')}
-                    </span>{' '}
-                    so we can surface relevant opportunities here automatically.
-                  </p>
-                ) : (
-                  <p className="text-sm text-ink-muted">
-                    Matching listings for{' '}
-                    <span className="font-medium text-[#0B1F44]">
-                      {[
-                        ...(profile?.interests ?? []).slice(0, 2),
-                        ...(profile?.skills ?? []).slice(0, 2),
-                        profile?.country,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                    .
-                  </p>
-                )}
-              </div>
+          {needsCategorySelection && (
+            <section aria-label="Choose your opportunity categories">
+              <CategoryOnboardingCard onSaved={() => void refreshAccount()} />
+            </section>
+          )}
 
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                {missingProfileItems.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {missingProfileItems.map((item) => (
-                      <span
-                        key={item.key}
-                        className="rounded-[var(--radius-control)] border border-hairline bg-canvas px-2.5 py-1 text-xs font-semibold text-ink-muted"
-                      >
-                        Missing: {item.label}
-                      </span>
-                    ))}
+          {/* Compact "Make this yours" Profile Card */}
+          {!needsCategorySelection && (
+            <section aria-label="Profile customisation">
+              <div className="rounded-[var(--radius-card)] border border-hairline bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(11,31,68,0.04)] flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <SlidersHorizontal
+                      className="h-4 w-4 text-[#FCA311]"
+                      aria-hidden="true"
+                    />
+                    <h2 className="font-display text-lg font-bold text-[#0B1F44]">
+                      {missingProfileItems.length > 0
+                        ? 'Make this yours'
+                        : 'Your profile is personalised'}
+                    </h2>
                   </div>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/account')}
-                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] px-4 py-2 text-sm font-bold cursor-pointer ${
-                    missingProfileItems.length > 0
-                      ? 'bg-[#FCA311] text-[#0B1F44] hover:bg-[#E5920A]'
-                      : 'border border-hairline bg-canvas text-[#0B1F44] hover:border-primary/40'
-                  }`}
-                >
-                  <span>
-                    {missingProfileItems.length > 0
-                      ? 'Add your interests'
-                      : 'Update profile'}
-                  </span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          </section>
+                  {missingProfileItems.length > 0 ? (
+                    <p className="text-base text-ink-muted">
+                      Add your{' '}
+                      <span className="font-semibold text-[#0B1F44]">
+                        {missingProfileItems.map((m) => m.label.toLowerCase()).join(', ')}
+                      </span>{' '}
+                      so we can surface relevant opportunities here automatically.
+                    </p>
+                  ) : (
+                    <p className="text-base text-ink-muted">
+                      Showing opportunities in:{' '}
+                      <span className="font-medium text-[#0B1F44]">
+                        {[
+                          ...categories.map((c) => c.name).slice(0, 5),
+                          profile?.country,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                      .
+                    </p>
+                  )}
+                </div>
 
-          {/* If the directory currently has zero published listings, show helpful non-empty hub */}
-          {isDirectoryEmpty ? (
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  {missingProfileItems.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {missingProfileItems.map((item) => (
+                        <span
+                          key={item.key}
+                          className="rounded-[var(--radius-control)] border border-hairline bg-canvas px-3 py-1 text-sm font-semibold text-ink-muted"
+                        >
+                          Missing: {item.label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('/account')}
+                    className={`inline-flex min-h-12 items-center gap-1.5 rounded-[var(--radius-control)] px-5 py-2.5 text-sm font-bold cursor-pointer ${
+                      missingProfileItems.length > 0
+                        ? 'bg-[#FCA311] text-[#0B1F44] hover:bg-[#E5920A]'
+                        : 'border border-hairline bg-canvas text-[#0B1F44] hover:border-primary/40'
+                    }`}
+                  >
+                    <span>Update categories &amp; alerts</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* If user has 0 selected categories, or directory has 0 published listings in their categories */}
+          {needsCategorySelection ? null : isDirectoryEmpty ? (
             <section className="space-y-4">
-              {renderEmptyNoticeCard()}
+              {renderEmptyNoticeCard(
+                'No published opportunities in your selected categories yet',
+                'Check back soon as new listings are added, or update your selected categories in Profile.'
+              )}
             </section>
           ) : (
             <>

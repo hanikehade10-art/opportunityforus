@@ -5,6 +5,8 @@ import { OpportunityCard } from '../components/OpportunityCard';
 import { OpportunitySearchBar } from '../components/OpportunitySearchBar';
 import { OpportunityCardSkeleton } from '../components/Skeletons';
 import { BackButton } from '../components/BackButton';
+import { CategoryOnboardingCard } from '../components/CategoryOnboardingCard';
+import { useAuth } from '../context/AuthContext';
 
 interface ExplorePageProps {
   queryString: string;
@@ -69,6 +71,12 @@ export function ExplorePage({
   onNavigate,
   onReplaceRoute,
 }: ExplorePageProps) {
+  const { session, user, profile, role, isVerified, refreshAccount } =
+    useAuth();
+  const token = session?.access_token ?? '';
+  const selectedCategoriesKey = (profile?.selected_categories ?? []).join(',');
+  const authCachePrefix = `${user?.id ?? 'anon'}:${selectedCategoriesKey}`;
+
   const filters = parseFilters(queryString);
   const [searchDraft, setSearchDraft] = useState(filters.q);
   const [locationDraft, setLocationDraft] = useState(filters.location);
@@ -92,8 +100,12 @@ export function ExplorePage({
   baseParams.delete('page');
   baseParams.set('pageSize', '6');
   const filterKey = baseParams.toString();
-  const activeFilterKeyRef = useRef(filterKey);
-  activeFilterKeyRef.current = filterKey;
+  const activeFilterKeyRef = useRef(`${authCachePrefix}:${filterKey}`);
+  activeFilterKeyRef.current = `${authCachePrefix}:${filterKey}`;
+
+  useEffect(() => {
+    cacheRef.current.clear();
+  }, [authCachePrefix]);
 
   useEffect(() => {
     setSearchDraft(filters.q);
@@ -130,7 +142,8 @@ export function ExplorePage({
   useEffect(() => {
     const apiParams = new URLSearchParams(filterKey);
     apiParams.set('page', '1');
-    const cacheKey = apiParams.toString();
+    const queryPart = apiParams.toString();
+    const cacheKey = `${authCachePrefix}:${queryPart}`;
     const cached = cacheRef.current.get(cacheKey);
 
     setLoadingMore(false);
@@ -152,7 +165,10 @@ export function ExplorePage({
       setLoading(true);
     }
 
-    fetch(`/api/opportunities?${cacheKey}`, { signal: controller.signal })
+    fetch(`/api/opportunities?${queryPart}`, {
+      signal: controller.signal,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
       .then(async (res) => {
         if (!res.ok) {
           throw new Error('Unable to load opportunities right now.');
@@ -187,25 +203,27 @@ export function ExplorePage({
     return () => {
       controller.abort();
     };
-  }, [filterKey]);
+  }, [authCachePrefix, filterKey, token]);
 
   const handleLoadMore = async () => {
     if (!data || loadingMore || updating) return;
     const nextPage = data.page + 1;
-    const requestFilterKey = filterKey;
-    const apiParams = new URLSearchParams(requestFilterKey);
+    const requestCombinedKey = `${authCachePrefix}:${filterKey}`;
+    const apiParams = new URLSearchParams(filterKey);
     apiParams.set('page', String(nextPage));
 
     setLoadingMore(true);
     setLoadMoreError(null);
 
     try {
-      const res = await fetch(`/api/opportunities?${apiParams.toString()}`);
+      const res = await fetch(`/api/opportunities?${apiParams.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       if (!res.ok) {
         throw new Error('Failed to load more');
       }
       const json = (await res.json()) as ExploreResponse;
-      if (activeFilterKeyRef.current !== requestFilterKey) return;
+      if (activeFilterKeyRef.current !== requestCombinedKey) return;
 
       setData((prev) => {
         if (!prev) return json;
@@ -217,11 +235,11 @@ export function ExplorePage({
         };
       });
     } catch {
-      if (activeFilterKeyRef.current === requestFilterKey) {
+      if (activeFilterKeyRef.current === requestCombinedKey) {
         setLoadMoreError('Could not load more listings. Please try again.');
       }
     } finally {
-      if (activeFilterKeyRef.current === requestFilterKey) {
+      if (activeFilterKeyRef.current === requestCombinedKey) {
         setLoadingMore(false);
       }
     }
@@ -255,6 +273,14 @@ export function ExplorePage({
       filters.deadline
   );
 
+  const isRestrictedUser = isVerified && role === 'user';
+  const userSelectedSlugs = profile?.selected_categories ?? [];
+  const needsCategorySelection =
+    isRestrictedUser && userSelectedSlugs.length === 0;
+  const canQuickSelectHackathons = data
+    ? data.categories.some((cat) => cat.slug === 'hackathons')
+    : !isRestrictedUser || userSelectedSlugs.includes('hackathons');
+
   return (
     <div className="bg-canvas min-h-[70vh]">
       {/* Midnight Navy Page Header Band */}
@@ -265,17 +291,16 @@ export function ExplorePage({
           </div>
 
           <div className="max-w-3xl space-y-2.5">
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+            <p className="text-sm font-semibold uppercase tracking-widest text-[#FCA311]">
               Opportunity Directory
             </p>
             <h1 className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
               Explore Opportunities
             </h1>
-            <p className="text-sm leading-relaxed text-slate-200 sm:text-base">
-              Open to everyone—no account, degree, or CV required. Search and
-              filter published opportunities across trades, farming, funding,
-              work, learning, competitions, hackathons, creative industries, and
-              community impact.
+            <p className="text-base leading-relaxed text-slate-200 sm:text-lg">
+              {isRestrictedUser
+                ? 'Showing published opportunities across your selected categories. You can update your categories anytime in Profile.'
+                : 'Open to everyone—no account, degree, or CV required. Search and filter published opportunities across trades, farming, funding, work, learning, competitions, hackathons, creative industries, and community impact.'}
             </p>
           </div>
 
@@ -290,32 +315,34 @@ export function ExplorePage({
             {/* Quick-access row */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    applyFilterPatch({
-                      category:
-                        filters.category === 'hackathons' ? '' : 'hackathons',
-                      tag: '',
-                    })
-                  }
-                  aria-pressed={filters.category === 'hackathons'}
-                  className={`inline-flex min-h-10 items-center justify-center rounded-[var(--radius-control)] border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
-                    filters.category === 'hackathons'
-                      ? 'border-[#FCA311] bg-[#FCA311] text-[#0B1F44]'
-                      : 'border-white/25 bg-white/10 text-white hover:bg-white/20'
-                  }`}
-                >
-                  Hackathons
-                </button>
+                {canQuickSelectHackathons && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyFilterPatch({
+                        category:
+                          filters.category === 'hackathons' ? '' : 'hackathons',
+                        tag: '',
+                      })
+                    }
+                    aria-pressed={filters.category === 'hackathons'}
+                    className={`inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border px-4 py-2 text-sm font-semibold cursor-pointer ${
+                      filters.category === 'hackathons'
+                        ? 'border-[#FCA311] bg-[#FCA311] text-[#0B1F44]'
+                        : 'border-white/25 bg-white/10 text-white hover:bg-white/20'
+                    }`}
+                  >
+                    Hackathons
+                  </button>
+                )}
 
                 <button
                   type="button"
                   onClick={() => setMobileFiltersOpen((prev) => !prev)}
                   aria-expanded={mobileFiltersOpen}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 lg:hidden cursor-pointer"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 lg:hidden cursor-pointer"
                 >
-                  <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Filter className="h-4 w-4" aria-hidden="true" />
                   <span>{mobileFiltersOpen ? 'Hide filters' : 'More filters'}</span>
                 </button>
 
@@ -327,9 +354,9 @@ export function ExplorePage({
                       setLocationDraft('');
                       onReplaceRoute('/explore');
                     }}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-white/25 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-white/15 cursor-pointer"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-white/25 bg-white/5 px-3.5 py-2 text-sm font-semibold text-slate-100 hover:bg-white/15 cursor-pointer"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
                     <span>Reset all</span>
                   </button>
                 )}
@@ -338,7 +365,7 @@ export function ExplorePage({
               <div className="flex items-center gap-2">
                 <label
                   htmlFor="explore-sort"
-                  className="text-xs font-semibold text-slate-200 whitespace-nowrap"
+                  className="text-sm font-semibold text-slate-200 whitespace-nowrap"
                 >
                   Sort by
                 </label>
@@ -346,7 +373,7 @@ export function ExplorePage({
                   id="explore-sort"
                   value={filters.sort}
                   onChange={(e) => applyFilterPatch({ sort: e.target.value })}
-                  className="min-h-10 rounded-[var(--radius-control)] border border-white/25 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1F44]"
+                  className="min-h-11 rounded-[var(--radius-control)] border border-white/25 bg-white px-3.5 py-2 text-sm font-semibold text-[#0B1F44]"
                 >
                   <option value="newest">Newest</option>
                   <option value="opening_soon">Opening date</option>
@@ -368,7 +395,7 @@ export function ExplorePage({
           }`}
         >
           <div className="flex items-center justify-between border-b border-hairline pb-3">
-            <h2 className="font-display text-base font-bold text-primary">
+            <h2 className="font-display text-lg font-bold text-primary">
               Filter listings
             </h2>
             {hasActiveFilters && (
@@ -379,7 +406,7 @@ export function ExplorePage({
                   setLocationDraft('');
                   onReplaceRoute('/explore');
                 }}
-                className="text-xs font-semibold text-primary underline underline-offset-4 cursor-pointer"
+                className="min-h-10 px-2 text-sm font-semibold text-primary underline underline-offset-4 cursor-pointer"
               >
                 Clear
               </button>
@@ -391,7 +418,7 @@ export function ExplorePage({
             <div className="space-y-1.5">
               <label
                 htmlFor="filter-category"
-                className="block text-xs font-semibold text-primary"
+                className="block text-sm font-semibold text-primary"
               >
                 Category
               </label>
@@ -399,15 +426,20 @@ export function ExplorePage({
                 id="filter-category"
                 value={filters.category}
                 onChange={(e) => applyFilterPatch({ category: e.target.value })}
-                className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-sm text-ink"
+                className="min-h-12 w-full rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 py-2.5 text-base text-ink"
               >
-                <option value="">All categories</option>
+                <option value="">
+                  {data?.restrictedToSelectedCategories
+                    ? 'All your selected categories'
+                    : 'All categories'}
+                </option>
                 {(data?.categories ?? []).map((cat) => (
                   <option key={cat.id} value={cat.slug}>
                     {cat.name}
                   </option>
                 ))}
                 {data &&
+                  !data.restrictedToSelectedCategories &&
                   !data.categories.some((cat) => cat.slug === 'hackathons') && (
                     <option value="hackathons">Hackathons</option>
                   )}
@@ -572,7 +604,14 @@ export function ExplorePage({
           aria-label="Opportunity search results"
           className="lg:col-span-8 space-y-5"
         >
-          {loading ? (
+          {needsCategorySelection ? (
+            <CategoryOnboardingCard
+              onSaved={() => {
+                cacheRef.current.clear();
+                void refreshAccount();
+              }}
+            />
+          ) : loading ? (
             <div role="status" aria-label="Loading opportunities" className="space-y-4">
               <span className="sr-only">Loading opportunities...</span>
               <OpportunityCardSkeleton />
@@ -584,7 +623,7 @@ export function ExplorePage({
               <h2 className="text-lg font-semibold text-primary">
                 Could not load opportunities
               </h2>
-              <p className="text-sm text-ink-muted">{errorMsg}</p>
+              <p className="text-base text-ink-muted">{errorMsg}</p>
             </div>
           ) : !data || data.items.length === 0 ? (
             <div className="rounded-[var(--radius-card)] border border-hairline bg-card p-8 space-y-4">
@@ -593,28 +632,41 @@ export function ExplorePage({
                   ? 'No expired opportunities found'
                   : 'No matching opportunities found'}
               </h2>
-              <p className="text-sm leading-relaxed text-ink-muted">
+              <p className="text-base leading-relaxed text-ink-muted">
                 {filters.deadline === 'expired'
                   ? 'There are no expired opportunities matching your current filters.'
-                  : 'Try clearing one or more filters or using a broader search term such as “grant”, “training”, “farming”, or “hackathon”.'}
+                  : data?.restrictedToSelectedCategories
+                    ? 'No opportunities inside your selected categories match these filters yet. You can broaden your search or update your selected categories in Profile.'
+                    : 'Try clearing one or more filters or using a broader search term such as “grant”, “training”, “farming”, or “hackathon”.'}
               </p>
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchDraft('');
-                    setLocationDraft('');
-                    onReplaceRoute('/explore');
-                  }}
-                  className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
-                >
-                  Show all active opportunities
-                </button>
-              )}
+              <div className="flex flex-wrap gap-3">
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchDraft('');
+                      setLocationDraft('');
+                      onReplaceRoute('/explore');
+                    }}
+                    className="inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-base font-bold text-ink hover:bg-accent-hover cursor-pointer"
+                  >
+                    Show all matching listings
+                  </button>
+                )}
+                {data?.restrictedToSelectedCategories && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('/account')}
+                    className="inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white px-5 py-2.5 text-base font-semibold text-primary hover:border-primary/40 cursor-pointer"
+                  >
+                    Update selected categories
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-base text-ink-muted">
                 <p className="tabular-nums">
                   Showing{' '}
                   <strong className="font-semibold text-primary">
@@ -629,12 +681,12 @@ export function ExplorePage({
                     : 'active opportunities'}
                 </p>
                 {updating && (
-                  <p className="text-xs tabular-nums">Updating...</p>
+                  <p className="text-sm tabular-nums">Updating...</p>
                 )}
               </div>
 
               <div
-                className={`space-y-3 ${
+                className={`space-y-3.5 ${
                   updating ? 'opacity-65' : 'opacity-100'
                 }`}
               >
@@ -652,7 +704,7 @@ export function ExplorePage({
               {data.items.length < data.total && (
                 <div className="flex flex-col items-center gap-2 border-t border-hairline pt-5">
                   {loadMoreError && (
-                    <p role="alert" className="text-xs font-medium text-red-800">
+                    <p role="alert" className="text-sm font-medium text-red-800">
                       {loadMoreError}
                     </p>
                   )}
@@ -660,7 +712,7 @@ export function ExplorePage({
                     type="button"
                     disabled={loadingMore || updating}
                     onClick={() => void handleLoadMore()}
-                    className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-white px-6 py-2.5 text-sm font-semibold text-[#0B1F44] hover:border-[#4B6CB7] hover:bg-canvas disabled:opacity-55 cursor-pointer disabled:cursor-not-allowed"
+                    className="inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-white px-6 py-3 text-base font-semibold text-[#0B1F44] hover:border-[#4B6CB7] hover:bg-canvas disabled:opacity-55 cursor-pointer disabled:cursor-not-allowed"
                   >
                     {loadingMore
                       ? 'Loading more...'

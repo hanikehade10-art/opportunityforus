@@ -45,6 +45,8 @@ import {
   HowItWorksSection,
   JoinBanner,
 } from './components/HomepageAnimations';
+import { FloatingPaperPlane3D } from './components/FloatingIllustrations';
+import { CategoryOnboardingCard } from './components/CategoryOnboardingCard';
 import { useAuth } from './context/AuthContext';
 import { HighlightsResponse } from './types/opportunity';
 
@@ -119,6 +121,11 @@ const TermsPage = lazy(() =>
 const ForOrganisationsPage = lazy(() =>
   import('./pages/ForOrganisationsPage').then((m) => ({
     default: m.ForOrganisationsPage,
+  }))
+);
+const UnsubscribePage = lazy(() =>
+  import('./pages/UnsubscribePage').then((m) => ({
+    default: m.UnsubscribePage,
   }))
 );
 
@@ -228,7 +235,15 @@ function readInitialDepth(): number {
 }
 
 export default function App() {
-  const { passwordRecoveryReady, isVerified } = useAuth();
+  const {
+    passwordRecoveryReady,
+    isVerified,
+    session,
+    user,
+    profile,
+    role,
+    refreshAccount,
+  } = useAuth();
   const [route, setRoute] = useState<RouteState>(readLocation);
   const [historyDepth, setHistoryDepth] = useState<number>(readInitialDepth);
   const historyDepthRef = useRef<number>(historyDepth);
@@ -238,6 +253,9 @@ export default function App() {
   const [highlights, setHighlights] = useState<HighlightsResponse | null>(null);
   const [highlightsLoading, setHighlightsLoading] = useState(true);
   const [highlightsError, setHighlightsError] = useState(false);
+
+  const token = session?.access_token ?? '';
+  const selectedCategoriesKey = (profile?.selected_categories ?? []).join(',');
 
   useEffect(() => {
     historyDepthRef.current = historyDepth;
@@ -343,7 +361,9 @@ export default function App() {
     ) {
       document.title = 'Explore Opportunities — OpportunityForUs (OFU)';
     } else if (route.pathname === '/categories') {
-      document.title = 'All 13 Categories — OpportunityForUs (OFU)';
+      document.title = 'Opportunity Categories — OpportunityForUs (OFU)';
+    } else if (route.pathname === '/unsubscribe') {
+      document.title = 'Unsubscribe from Alerts — OpportunityForUs (OFU)';
     } else if (route.pathname === '/about') {
       document.title = 'About & Trust — OpportunityForUs (OFU)';
     } else if (route.pathname === '/contact') {
@@ -394,7 +414,9 @@ export default function App() {
     setHighlightsLoading(true);
     setHighlightsError(false);
 
-    fetch('/api/opportunities/highlights')
+    fetch('/api/opportunities/highlights', {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
       .then(async (res) => {
         if (!res.ok) throw new Error('Failed');
         return (await res.json()) as HighlightsResponse;
@@ -415,7 +437,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [route.pathname]);
+  }, [route.pathname, selectedCategoriesKey, token, user?.id]);
 
   const handleHeroSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -433,6 +455,7 @@ export default function App() {
     : null;
   const isExplore = normalizedPath === '/explore';
   const isCategoriesIndex = normalizedPath === '/categories';
+  const isUnsubscribe = normalizedPath === '/unsubscribe';
   const isAbout = normalizedPath === '/about';
   const isContact = normalizedPath === '/contact';
   const isFaq = normalizedPath === '/faq';
@@ -456,16 +479,24 @@ export default function App() {
   const isHome = normalizedPath === '/';
   const hasPreviousPage = historyDepth > 0;
 
+  const isRestrictedUser = isVerified && role === 'user';
+  const userSelectedSlugs = profile?.selected_categories ?? [];
+  const allowedCategorySlugs = isRestrictedUser ? userSelectedSlugs : null;
+  const needsCategorySelection =
+    isRestrictedUser && userSelectedSlugs.length === 0;
+
   const categoryIconMap = new Map(CATEGORIES.map((c) => [c.id, c.iconName]));
   const displayCategories: CategoryItem[] =
-    highlights?.categories && highlights.categories.length > 0
+    highlights?.categories !== undefined
       ? highlights.categories.map((cat) => ({
           id: cat.slug,
           name: cat.name,
           description: cat.description,
           iconName: categoryIconMap.get(cat.slug) ?? 'Lightbulb',
         }))
-      : CATEGORIES;
+      : isRestrictedUser
+        ? CATEGORIES.filter((cat) => userSelectedSlugs.includes(cat.id))
+        : CATEGORIES;
 
   const categoryExploreQuery = categoryPageSlug
     ? (() => {
@@ -568,6 +599,13 @@ export default function App() {
             onBack={handleBack}
             onNavigate={navigate}
           />
+        ) : isUnsubscribe ? (
+          <UnsubscribePage
+            queryString={route.search}
+            hasPreviousPage={hasPreviousPage}
+            onBack={handleBack}
+            onNavigate={navigate}
+          />
         ) : isCategoriesIndex ? (
           <div className="bg-canvas min-h-[70vh]">
             <section className="surface-primary ofu-navy-band text-white">
@@ -576,54 +614,60 @@ export default function App() {
                   <BackButton hasPreviousPage={hasPreviousPage} onBack={handleBack} />
                 </div>
                 <div className="max-w-2xl space-y-2.5">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-[#FCA311]">
+                  <p className="text-sm font-semibold uppercase tracking-widest text-[#FCA311]">
                     Explore by Field
                   </p>
                   <h1 className="font-display text-3xl font-extrabold text-white sm:text-4xl">
-                    All Opportunity Categories ({displayCategories.length})
+                    {isRestrictedUser
+                      ? 'Your Selected Categories'
+                      : 'Opportunity Categories'}
                   </h1>
-                  <p className="text-sm leading-relaxed text-slate-200 sm:text-base">
-                    Browse every area on OpportunityForUs—from skilled trades,
-                    agriculture, and creative industries to hackathons,
-                    competitions, education, work, funding, and community impact.
+                  <p className="text-base leading-relaxed text-slate-200 sm:text-lg">
+                    {isRestrictedUser
+                      ? 'Only opportunities belonging to your selected categories appear across your workspace. You can update up to 5 categories in Profile.'
+                      : 'Browse every area on OpportunityForUs—from skilled trades, agriculture, and creative industries to hackathons, competitions, education, work, funding, and community impact.'}
                   </p>
                 </div>
               </div>
             </section>
 
-            <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {displayCategories.map((category) => (
-                  <button
-                    key={category.id}
-                    type="button"
-                    onClick={() =>
-                      navigate(
-                        `/explore?category=${encodeURIComponent(category.id)}`
-                      )
-                    }
-                    className="flex flex-col items-start justify-between rounded-[var(--radius-card)] border border-hairline bg-white p-5 sm:p-6 text-left space-y-3 cursor-pointer group hover:border-[#4B6CB7] shadow-[0_1px_2px_rgba(11,31,68,0.03)]"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center gap-3.5">
-                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] bg-[#EEF2FA] text-[#4B6CB7] group-hover:bg-[#0B1F44] group-hover:text-white">
-                          <CategoryIcon name={category.iconName} />
-                        </span>
-                        <h2 className="font-display text-base font-bold text-[#0B1F44] group-hover:text-[#4B6CB7]">
-                          {category.name}
-                        </h2>
+            <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-6">
+              {needsCategorySelection ? (
+                <CategoryOnboardingCard onSaved={() => void refreshAccount()} />
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {displayCategories.map((category) => (
+                    <button
+                      key={category.id}
+                      type="button"
+                      onClick={() =>
+                        navigate(
+                          `/explore?category=${encodeURIComponent(category.id)}`
+                        )
+                      }
+                      className="flex flex-col items-start justify-between rounded-[var(--radius-card)] border border-hairline bg-white p-5 sm:p-6 text-left space-y-3 cursor-pointer group hover:border-[#4B6CB7] shadow-[0_1px_2px_rgba(11,31,68,0.03)]"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-3.5">
+                          <span className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] bg-[#EEF2FA] text-[#4B6CB7] group-hover:bg-[#0B1F44] group-hover:text-white">
+                            <CategoryIcon name={category.iconName} />
+                          </span>
+                          <h2 className="font-display text-lg font-bold text-[#0B1F44] group-hover:text-[#4B6CB7]">
+                            {category.name}
+                          </h2>
+                        </div>
+                        <p className="text-base leading-relaxed text-ink-muted">
+                          {category.description}
+                        </p>
                       </div>
-                      <p className="text-sm leading-relaxed text-ink-muted">
-                        {category.description}
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4B6CB7] group-hover:text-[#0B1F44]">
-                      <span>Explore {category.name}</span>
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </span>
-                  </button>
-                ))}
-              </div>
+                      <span className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-[#4B6CB7] group-hover:text-[#0B1F44]">
+                        <span>Explore {category.name}</span>
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         ) : isAbout ? (
@@ -691,8 +735,9 @@ export default function App() {
             {/* 1. Monumental Midnight Navy Hero */}
             <section
               aria-labelledby="hero-heading"
-              className="surface-primary ofu-navy-grid text-white py-12 sm:py-16 lg:py-20 overflow-x-clip"
+              className="relative surface-primary ofu-navy-grid text-white pt-14 pb-12 sm:py-16 lg:py-20 overflow-x-clip"
             >
+              <FloatingPaperPlane3D className="absolute right-4 top-2 h-11 w-11 sm:right-8 sm:top-3 sm:h-12 sm:w-12 lg:right-10 lg:top-4 lg:h-14 lg:w-14" />
               <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10 lg:space-y-12">
                 <div className="grid gap-8 lg:grid-cols-12 lg:items-stretch lg:gap-10">
                   <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
@@ -738,12 +783,12 @@ export default function App() {
                             value={searchInput}
                             onChange={(e) => setSearchInput(e.target.value)}
                             placeholder="Search scholarships, jobs, grants, skills, or countries..."
-                            className="min-h-11 w-full rounded-lg border border-transparent bg-transparent pl-10 pr-4 text-sm font-medium text-[#0B1F44] placeholder:text-slate-500 focus:border-slate-200 focus:bg-slate-50 focus:outline-none"
+                            className="min-h-12 w-full rounded-lg border border-transparent bg-transparent pl-10 pr-4 text-base font-medium text-[#0B1F44] placeholder:text-slate-500 focus:border-slate-200 focus:bg-slate-50 focus:outline-none"
                           />
                         </div>
                         <button
                           type="submit"
-                          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#0B1F44] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#071633] whitespace-nowrap shrink-0 cursor-pointer"
+                          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#0B1F44] px-6 py-3 text-base font-semibold text-white hover:bg-[#071633] whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <span>Search</span>
                         </button>
@@ -758,7 +803,7 @@ export default function App() {
                           e.preventDefault();
                           navigate('/explore');
                         }}
-                        className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[#FCA311] px-6 py-3 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] whitespace-nowrap shadow-sm"
+                        className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[#FCA311] px-6 py-3 text-base font-bold text-[#0B1F44] hover:bg-[#E5920A] whitespace-nowrap shadow-sm"
                       >
                         <span>Explore Opportunities</span>
                         <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -770,7 +815,7 @@ export default function App() {
                           e.preventDefault();
                           navigate(isVerified ? '/dashboard' : '/signup');
                         }}
-                        className="inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] border border-white/30 bg-white/10 px-6 py-3 text-sm font-semibold text-white hover:bg-white/20 whitespace-nowrap"
+                        className="inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] border border-white/30 bg-white/10 px-6 py-3 text-base font-semibold text-white hover:bg-white/20 whitespace-nowrap"
                       >
                         {isVerified ? 'Go to Dashboard' : 'Join OpportunityForUs'}
                       </a>
@@ -778,7 +823,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => navigate('/for-organisations')}
-                        className="inline-flex min-h-11 items-center justify-center px-3 py-2 text-sm font-medium text-slate-200 underline underline-offset-4 decoration-[#FCA311]/70 hover:text-white whitespace-nowrap cursor-pointer"
+                        className="inline-flex min-h-12 items-center justify-center px-3 py-2 text-base font-medium text-slate-200 underline underline-offset-4 decoration-[#FCA311]/70 hover:text-white whitespace-nowrap cursor-pointer"
                       >
                         Post an Opportunity
                       </button>
@@ -805,8 +850,11 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Balanced 4-column opportunity pathways strip below hero split */}
-                <HeroPathways onNavigate={navigate} />
+                {/* Balanced opportunity pathways strip below hero split */}
+                <HeroPathways
+                  onNavigate={navigate}
+                  allowedCategorySlugs={allowedCategorySlugs}
+                />
               </div>
             </section>
 
@@ -829,57 +877,72 @@ export default function App() {
                       id="categories-heading"
                       className="text-3xl font-extrabold text-primary sm:text-4xl"
                     >
-                      Popular opportunity categories
+                      {isRestrictedUser
+                        ? 'Your selected categories'
+                        : 'Popular opportunity categories'}
                     </h2>
-                    <p className="text-base leading-relaxed text-ink-muted">
-                      Browse {displayCategories.length} active areas spanning
-                      scholarships, funding, careers, skilled trades, agriculture,
-                      creative industries, competitions, and community impact.
+                    <p className="text-base sm:text-lg leading-relaxed text-ink-muted">
+                      {isRestrictedUser
+                        ? 'Showing opportunities and highlights across the categories selected for your account. Update your choices anytime in Profile.'
+                        : 'Browse active opportunity areas spanning scholarships, funding, careers, skilled trades, agriculture, creative industries, competitions, and community impact.'}
                     </p>
                   </div>
                   <a
-                    href="/categories"
+                    href={isRestrictedUser ? '/account' : '/categories'}
                     onClick={(e) => {
                       e.preventDefault();
-                      navigate('/categories');
+                      navigate(isRestrictedUser ? '/account' : '/categories');
                     }}
-                    className="group inline-flex min-h-10 items-center gap-1.5 self-start text-sm font-semibold text-[#4B6CB7] hover:text-[#0B1F44] whitespace-nowrap"
+                    className="group inline-flex min-h-11 items-center gap-1.5 self-start text-base font-semibold text-[#4B6CB7] hover:text-[#0B1F44] whitespace-nowrap"
                   >
-                    <span>View all categories</span>
+                    <span>
+                      {isRestrictedUser
+                        ? 'Manage selected categories'
+                        : 'View all categories'}
+                    </span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </a>
                 </div>
 
-                <CategoryPhotoBento onNavigate={navigate} />
+                {needsCategorySelection ? (
+                  <CategoryOnboardingCard onSaved={() => void refreshAccount()} />
+                ) : (
+                  <>
+                    <CategoryPhotoBento
+                      onNavigate={navigate}
+                      allowedCategorySlugs={allowedCategorySlugs}
+                    />
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {displayCategories.map((category) => (
-                    <button
-                      key={category.id}
-                      type="button"
-                      onClick={() =>
-                        navigate(
-                          `/explore?category=${encodeURIComponent(category.id)}`
-                        )
-                      }
-                      className="flex h-full w-full flex-col items-start justify-between rounded-[var(--radius-card)] border border-hairline bg-white p-5 sm:p-6 text-left space-y-3 cursor-pointer group hover:border-[#4B6CB7] shadow-[0_1px_2px_rgba(11,31,68,0.03)]"
-                    >
-                      <div className="space-y-3">
-                        <div className="flex items-center gap-3.5">
-                          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[#EEF2FA] text-[#4B6CB7] group-hover:bg-[#0B1F44] group-hover:text-white">
-                            <CategoryIcon name={category.iconName} />
-                          </span>
-                          <h3 className="font-display text-base font-bold text-[#0B1F44] group-hover:text-[#4B6CB7]">
-                            {category.name}
-                          </h3>
-                        </div>
-                        <p className="text-sm leading-relaxed text-ink-muted">
-                          {category.description}
-                        </p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {displayCategories.map((category) => (
+                        <button
+                          key={category.id}
+                          type="button"
+                          onClick={() =>
+                            navigate(
+                              `/explore?category=${encodeURIComponent(category.id)}`
+                            )
+                          }
+                          className="flex h-full w-full flex-col items-start justify-between rounded-[var(--radius-card)] border border-hairline bg-white p-5 sm:p-6 text-left space-y-3 cursor-pointer group hover:border-[#4B6CB7] shadow-[0_1px_2px_rgba(11,31,68,0.03)]"
+                        >
+                          <div className="space-y-3">
+                            <div className="flex items-center gap-3.5">
+                              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[#EEF2FA] text-[#4B6CB7] group-hover:bg-[#0B1F44] group-hover:text-white">
+                                <CategoryIcon name={category.iconName} />
+                              </span>
+                              <h3 className="font-display text-lg font-bold text-[#0B1F44] group-hover:text-[#4B6CB7]">
+                                {category.name}
+                              </h3>
+                            </div>
+                            <p className="text-base leading-relaxed text-ink-muted">
+                              {category.description}
+                            </p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             </section>
 
@@ -898,9 +961,10 @@ export default function App() {
                     >
                       Featured &amp; recently added
                     </h2>
-                    <p className="text-base leading-relaxed text-ink-muted">
-                      Real published listings from the OpportunityForUs directory,
-                      with clear dates, eligibility, and direct official links.
+                    <p className="text-base sm:text-lg leading-relaxed text-ink-muted">
+                      {isRestrictedUser
+                        ? 'Real published listings matching your selected categories, with clear dates, eligibility, and direct official links.'
+                        : 'Real published listings from the OpportunityForUs directory, with clear dates, eligibility, and direct official links.'}
                     </p>
                   </div>
 
@@ -910,7 +974,7 @@ export default function App() {
                       e.preventDefault();
                       navigate('/explore');
                     }}
-                    className="group inline-flex h-11 items-center gap-2 self-start rounded-[var(--radius-control)] border border-hairline bg-canvas px-5 text-sm font-semibold text-primary hover:border-[#4B6CB7] hover:bg-white whitespace-nowrap"
+                    className="group inline-flex min-h-12 items-center gap-2 self-start rounded-[var(--radius-control)] border border-hairline bg-canvas px-5 py-2.5 text-base font-semibold text-primary hover:border-[#4B6CB7] hover:bg-white whitespace-nowrap"
                   >
                     <span>Explore all listings</span>
                     <ArrowRight className="h-4 w-4 shrink-0 text-[#4B6CB7]" aria-hidden="true" />
@@ -928,7 +992,7 @@ export default function App() {
                     <OpportunityCardSkeleton />
                   </div>
                 ) : highlightsError ? (
-                  <div className="rounded-[var(--radius-card)] border border-hairline bg-canvas p-6 text-sm text-ink-muted">
+                  <div className="rounded-[var(--radius-card)] border border-hairline bg-canvas p-6 text-base text-ink-muted">
                     Published opportunities are temporarily unavailable. Please try
                     visiting{' '}
                     <a
@@ -946,8 +1010,21 @@ export default function App() {
                 ) : !highlights ||
                   (highlights.featured.length === 0 &&
                     highlights.latest.length === 0) ? (
-                  <div className="rounded-[var(--radius-card)] border border-hairline bg-canvas p-6 text-sm text-ink">
-                    Published opportunities will appear here soon.
+                  <div className="rounded-[var(--radius-card)] border border-hairline bg-canvas p-6 text-base text-ink space-y-3">
+                    <p>
+                      {highlights?.restrictedToSelectedCategories
+                        ? 'No published opportunities match your selected categories right now.'
+                        : 'Published opportunities will appear here soon.'}
+                    </p>
+                    {highlights?.restrictedToSelectedCategories && (
+                      <button
+                        type="button"
+                        onClick={() => navigate('/account')}
+                        className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
+                      >
+                        Update selected categories
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-10">
@@ -1034,14 +1111,14 @@ export default function App() {
                               className={accent.iconColor}
                             />
                           </span>
-                          <h3 className="font-display text-base font-bold text-[#0B1F44] leading-snug">
+                          <h3 className="font-display text-lg font-bold text-[#0B1F44] leading-snug">
                             {group.title}
                           </h3>
-                          <p className="text-sm leading-relaxed text-ink-muted">
+                          <p className="text-base leading-relaxed text-ink-muted">
                             {group.summary}
                           </p>
                         </div>
-                        <p className="border-t border-hairline pt-3 text-xs font-medium leading-relaxed text-[#4B6CB7]">
+                        <p className="border-t border-hairline pt-3 text-sm font-medium leading-relaxed text-[#4B6CB7]">
                           {group.examples}
                         </p>
                       </article>
@@ -1069,12 +1146,12 @@ export default function App() {
                     >
                       Why users trust OpportunityForUs
                     </h2>
-                    <p className="text-base leading-relaxed text-ink-muted">
+                    <p className="text-base leading-relaxed text-ink-muted sm:text-lg">
                       Every published listing shows its official source, real
                       opening and closing dates, plain-language eligibility, and
                       direct application link.
                     </p>
-                    <p className="text-sm leading-relaxed text-ink-muted">
+                    <p className="text-base leading-relaxed text-ink-muted">
                       <strong className="text-primary">
                         Verification means a human review, not a blind guarantee.
                       </strong>{' '}
@@ -1105,7 +1182,7 @@ export default function App() {
                       <h3 className="font-display text-lg font-bold text-[#0B1F44]">
                         Evidence-based verification
                       </h3>
-                      <p className="text-sm leading-relaxed text-ink-muted">
+                      <p className="text-base leading-relaxed text-ink-muted">
                         Publishing and verification are strictly separated. Only
                         reviewed listings with confirmed sources receive a badge.
                       </p>
@@ -1121,7 +1198,7 @@ export default function App() {
                       <h3 className="font-display text-lg font-bold text-[#0B1F44]">
                         Open without barriers
                       </h3>
-                      <p className="text-sm leading-relaxed text-ink-muted">
+                      <p className="text-base leading-relaxed text-ink-muted">
                         No degree, school name, or formal CV is ever required to
                         browse opportunities, create an account, or track deadlines.
                       </p>
@@ -1134,11 +1211,11 @@ export default function App() {
                       >
                         <AlertCircle className="h-5 w-5" />
                       </span>
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <h3 className="font-display text-lg font-bold text-[#0B1F44]">
                           Community reporting &amp; honest dates
                         </h3>
-                        <p className="text-sm leading-relaxed text-ink-muted">
+                        <p className="text-base leading-relaxed text-ink-muted">
                           Anyone can report inaccurate, expired, or suspicious
                           listings straight from any listing page. Labels like
                           Opens soon, Open now, Closing soon, and Expired come
