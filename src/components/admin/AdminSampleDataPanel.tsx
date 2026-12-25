@@ -113,7 +113,7 @@ export function AdminSampleDataPanel({
               setConfirmInput('');
               setConfirmMode('hide');
             }}
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold text-surface-white hover:bg-primary-hover disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold text-surface-white hover:bg-primary-hover disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
           >
             <Archive className="h-4 w-4" aria-hidden="true" />
             <span>Hide all SAMPLE listings</span>
@@ -127,7 +127,7 @@ export function AdminSampleDataPanel({
               setConfirmInput('');
               setConfirmMode('delete');
             }}
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-red-300 bg-surface-white px-4 text-sm font-semibold text-red-900 hover:bg-red-50 disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-red-300 bg-surface-white px-4 text-sm font-semibold text-red-900 hover:bg-red-50 disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             <span>Delete all SAMPLE listings</span>
@@ -140,7 +140,7 @@ export function AdminSampleDataPanel({
           role="dialog"
           aria-modal="true"
           aria-label="Confirm sample listings action"
-          className="ofu-fade-in rounded-[var(--radius-card)] border border-red-300 bg-red-50 p-5 sm:p-6 space-y-4"
+          className="rounded-[var(--radius-card)] border border-red-300 bg-red-50 p-5 sm:p-6 space-y-4"
         >
           <div className="space-y-1">
             <h3 className="text-lg font-semibold text-red-950">
@@ -179,7 +179,7 @@ export function AdminSampleDataPanel({
               type="button"
               disabled={busy || confirmInput.trim() !== requiredPhrase}
               onClick={() => void handleConfirm()}
-              className="ofu-btn-interactive min-h-11 rounded-[var(--radius-control)] bg-red-800 px-5 text-sm font-semibold text-white hover:bg-red-900 disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+              className="min-h-11 rounded-[var(--radius-control)] bg-red-800 px-5 text-sm font-semibold text-white hover:bg-red-900 disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
             >
               {busy
                 ? 'Working...'
@@ -195,7 +195,7 @@ export function AdminSampleDataPanel({
                 setConfirmInput('');
                 setErrorMsg(null);
               }}
-              className="ofu-btn-interactive min-h-11 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 text-sm font-semibold text-primary cursor-pointer"
+              className="min-h-11 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 text-sm font-semibold text-primary cursor-pointer"
             >
               Cancel
             </button>

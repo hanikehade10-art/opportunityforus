@@ -143,7 +143,7 @@ export function AdminDeleteConfirmModal({
               type="button"
               disabled={busy}
               onClick={onArchiveInstead}
-              className="ofu-btn-interactive inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-primary/30 bg-white px-3 text-xs font-semibold text-primary hover:bg-surface-muted disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-primary/30 bg-white px-3 text-xs font-semibold text-primary hover:bg-surface-muted disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
               <Archive className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{isBulk ? 'Archive instead' : 'Archive instead'}</span>
@@ -205,7 +205,7 @@ export function AdminDeleteConfirmModal({
             type="button"
             disabled={busy}
             onClick={onCancel}
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 text-sm font-semibold text-primary hover:border-primary/40 disabled:opacity-50 cursor-pointer"
+            className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 text-sm font-semibold text-primary hover:border-primary/40 disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>
@@ -213,7 +213,7 @@ export function AdminDeleteConfirmModal({
             type="button"
             disabled={busy || !confirmed}
             onClick={() => onConfirmDelete(reason.trim())}
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-red-800 px-5 text-sm font-semibold text-white hover:bg-red-900 disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-red-800 px-5 text-sm font-semibold text-white hover:bg-red-900 disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             <span>{busy ? 'Deleting...' : actionLabel}</span>

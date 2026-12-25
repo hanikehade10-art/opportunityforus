@@ -81,7 +81,7 @@ export function ActionNoticeModal({ intent, onClose }: ActionNoticeModalProps) {
         <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
           <a
             href="mailto:hello.opportunityforus@gmail.com"
-            className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover transition-colors duration-150"
+            className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover"
           >
             <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Email us</span>
@@ -89,7 +89,7 @@ export function ActionNoticeModal({ intent, onClose }: ActionNoticeModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-primary px-4 py-2 text-sm font-semibold text-surface-white hover:bg-primary-hover transition-colors duration-150 cursor-pointer"
+            className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-primary px-4 py-2 text-sm font-semibold text-surface-white hover:bg-primary-hover cursor-pointer"
           >
             Got it
           </button>

@@ -422,14 +422,14 @@ export function AdminPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/dashboard')}
-                className="ofu-btn-interactive min-h-11 rounded-[var(--radius-control)] bg-accent px-5 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
+                className="min-h-11 rounded-[var(--radius-control)] bg-accent px-5 text-sm font-bold text-ink hover:bg-accent-hover cursor-pointer"
               >
                 Go to Dashboard
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('/explore')}
-                className="ofu-btn-interactive min-h-11 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 text-sm font-semibold text-primary cursor-pointer"
+                className="min-h-11 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 text-sm font-semibold text-primary cursor-pointer"
               >
                 Explore Opportunities
               </button>
@@ -469,7 +469,7 @@ export function AdminPage({
                       setEditingItem(null);
                       setCreatingNew(true);
                     }}
-                    className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-[#FCA311] px-5 py-2 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] cursor-pointer"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-[#FCA311] px-5 py-2 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] cursor-pointer"
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     <span>Add opportunity</span>
@@ -483,7 +483,7 @@ export function AdminPage({
                   {[1, 2, 3, 4, 5].map((n) => (
                     <div
                       key={n}
-                      className="h-20 rounded-[var(--radius-card)] bg-white/10 animate-pulse"
+                      className="h-20 rounded-[var(--radius-card)] bg-white/10"
                     />
                   ))}
                 </div>
@@ -530,7 +530,7 @@ export function AdminPage({
           {notice && (
             <div
               role="status"
-              className="ofu-fade-in flex items-center gap-2 rounded-[var(--radius-control)] border border-verified/35 bg-verified-surface px-4 py-3 text-sm font-medium text-primary"
+              className="flex items-center gap-2 rounded-[var(--radius-control)] border border-verified/35 bg-verified-surface px-4 py-3 text-sm font-medium text-primary"
             >
               <CheckCircle2 className="h-4 w-4 text-verified shrink-0" aria-hidden="true" />
               <span>{notice}</span>
@@ -558,7 +558,7 @@ export function AdminPage({
                 setEditingItem(null);
                 setTab('listings');
               }}
-              className={`ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold cursor-pointer ${
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold cursor-pointer ${
                 tab === 'listings'
                   ? 'border-primary bg-primary text-surface-white'
                   : 'border-hairline bg-card text-primary hover:bg-surface-white'
@@ -571,7 +571,7 @@ export function AdminPage({
             <button
               type="button"
               onClick={() => setTab('reports')}
-              className={`ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold cursor-pointer ${
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold cursor-pointer ${
                 tab === 'reports'
                   ? 'border-primary bg-primary text-surface-white'
                   : 'border-hairline bg-card text-primary hover:bg-surface-white'
@@ -589,7 +589,7 @@ export function AdminPage({
             <button
               type="button"
               onClick={() => setTab('organisations')}
-              className={`ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold cursor-pointer ${
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold cursor-pointer ${
                 tab === 'organisations'
                   ? 'border-primary bg-primary text-surface-white'
                   : 'border-hairline bg-card text-primary hover:bg-surface-white'
@@ -602,7 +602,7 @@ export function AdminPage({
             <button
               type="button"
               onClick={() => setTab('taxonomy')}
-              className={`ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold cursor-pointer ${
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold cursor-pointer ${
                 tab === 'taxonomy'
                   ? 'border-primary bg-primary text-surface-white'
                   : 'border-hairline bg-card text-primary hover:bg-surface-white'
@@ -617,7 +617,7 @@ export function AdminPage({
                 <button
                   type="button"
                   onClick={() => setTab('log')}
-                  className={`ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold cursor-pointer ${
+                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold cursor-pointer ${
                     tab === 'log'
                       ? 'border-primary bg-primary text-surface-white'
                       : 'border-hairline bg-card text-primary hover:bg-surface-white'
@@ -630,7 +630,7 @@ export function AdminPage({
                 <button
                   type="button"
                   onClick={() => setTab('sample')}
-                  className={`ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold cursor-pointer ${
+                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold cursor-pointer ${
                     tab === 'sample'
                       ? 'border-primary bg-primary text-surface-white'
                       : 'border-hairline bg-card text-primary hover:bg-surface-white'
@@ -711,7 +711,7 @@ export function AdminPage({
                   <button
                     type="button"
                     onClick={() => void loadListings()}
-                    className="ofu-btn-interactive min-h-11 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold text-surface-white cursor-pointer"
+                    className="min-h-11 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold text-surface-white cursor-pointer"
                   >
                     Filter
                   </button>
@@ -754,7 +754,7 @@ export function AdminPage({
                             <button
                               type="button"
                               onClick={() => openDeleteModal(selectedListings)}
-                              className="ofu-btn-interactive inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-red-300 bg-red-50 px-3 text-xs font-semibold text-red-900 hover:bg-red-100 cursor-pointer"
+                              className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-red-300 bg-red-50 px-3 text-xs font-semibold text-red-900 hover:bg-red-100 cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>
@@ -777,7 +777,7 @@ export function AdminPage({
                     {listings.map((item) => (
                       <article
                         key={item.id}
-                        className={`ofu-card-enter rounded-[var(--radius-card)] border bg-card p-4 sm:p-5 space-y-3 ${
+                        className={`rounded-[var(--radius-card)] border bg-card p-4 sm:p-5 space-y-3 ${
                           isAdmin && selectedIds.has(item.id)
                             ? 'border-red-300 ring-1 ring-red-200'
                             : 'border-hairline'
@@ -830,7 +830,7 @@ export function AdminPage({
                                 setCreatingNew(false);
                                 setEditingItem(item);
                               }}
-                              className="ofu-btn-interactive inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-primary hover:border-primary/40 cursor-pointer"
+                              className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-primary hover:border-primary/40 cursor-pointer"
                             >
                               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>Edit</span>
@@ -839,7 +839,7 @@ export function AdminPage({
                               <button
                                 type="button"
                                 onClick={() => onNavigate(`/opportunities/${item.slug}`)}
-                                className="ofu-btn-interactive inline-flex min-h-9 items-center gap-1 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-primary hover:border-primary/40 cursor-pointer"
+                                className="inline-flex min-h-9 items-center gap-1 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-primary hover:border-primary/40 cursor-pointer"
                               >
                                 <span>View</span>
                                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -849,7 +849,7 @@ export function AdminPage({
                               <button
                                 type="button"
                                 onClick={() => openDeleteModal([item])}
-                                className="ofu-btn-interactive inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-red-300 bg-red-50 px-3 text-xs font-semibold text-red-900 hover:bg-red-100 cursor-pointer"
+                                className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-red-300 bg-red-50 px-3 text-xs font-semibold text-red-900 hover:bg-red-100 cursor-pointer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                                 <span>Delete</span>
@@ -865,7 +865,7 @@ export function AdminPage({
                               type="button"
                               disabled={quickBusyId === item.id}
                               onClick={() => void handleQuickStatus(item, 'under_review')}
-                              className="ofu-btn-interactive min-h-9 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-primary disabled:opacity-50 cursor-pointer"
+                              className="min-h-9 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-primary disabled:opacity-50 cursor-pointer"
                             >
                               Mark under review
                             </button>
@@ -875,7 +875,7 @@ export function AdminPage({
                               type="button"
                               disabled={quickBusyId === item.id}
                               onClick={() => void handleQuickStatus(item, 'published')}
-                              className="ofu-btn-interactive min-h-9 rounded-[var(--radius-control)] bg-primary px-3 text-xs font-semibold text-surface-white disabled:opacity-50 cursor-pointer"
+                              className="min-h-9 rounded-[var(--radius-control)] bg-primary px-3 text-xs font-semibold text-surface-white disabled:opacity-50 cursor-pointer"
                             >
                               Publish
                             </button>
@@ -885,7 +885,7 @@ export function AdminPage({
                               type="button"
                               disabled={quickBusyId === item.id}
                               onClick={() => void handleQuickStatus(item, 'expired')}
-                              className="ofu-btn-interactive min-h-9 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-ink-muted hover:text-primary disabled:opacity-50 cursor-pointer"
+                              className="min-h-9 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-ink-muted hover:text-primary disabled:opacity-50 cursor-pointer"
                             >
                               Expire
                             </button>
@@ -895,7 +895,7 @@ export function AdminPage({
                               type="button"
                               disabled={quickBusyId === item.id}
                               onClick={() => void handleQuickStatus(item, 'archived')}
-                              className="ofu-btn-interactive min-h-9 rounded-[var(--radius-control)] border border-hairline bg-canvas px-3 text-xs font-semibold text-ink-muted hover:text-primary disabled:opacity-50 cursor-pointer"
+                              className="min-h-9 rounded-[var(--radius-control)] border border-hairline bg-canvas px-3 text-xs font-semibold text-ink-muted hover:text-primary disabled:opacity-50 cursor-pointer"
                             >
                               Archive
                             </button>

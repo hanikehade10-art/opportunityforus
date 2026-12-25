@@ -545,7 +545,7 @@ export function AccountPage({
                     return (
                       <label
                         key={category.id}
-                        className={`flex min-h-11 items-center gap-2.5 rounded-[var(--radius-control)] border px-3 py-2 text-sm cursor-pointer transition-colors ${
+                        className={`flex min-h-11 items-center gap-2.5 rounded-[var(--radius-control)] border px-3 py-2 text-sm cursor-pointer ${
                           checked
                             ? 'border-primary/45 bg-surface-white font-medium text-primary'
                             : 'border-hairline bg-canvas text-ink hover:border-primary/30'

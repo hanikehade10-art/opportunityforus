@@ -133,7 +133,7 @@ export function AdminOrganisationsPanel({
                       setModalError(null);
                       setTarget(org);
                     }}
-                    className={`ofu-btn-interactive inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] border px-3 text-xs font-semibold cursor-pointer ${
+                    className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] border px-3 text-xs font-semibold cursor-pointer ${
                       count > 0
                         ? 'border-hairline bg-canvas text-ink-muted hover:text-primary'
                         : 'border-red-300 bg-surface-white text-red-900 hover:bg-red-50'

@@ -153,7 +153,7 @@ export function SavedOpportunitiesPage({
               return (
                 <li
                   key={opportunity.id}
-                  className="ofu-card-interactive ofu-card-enter rounded-[var(--radius-card)] border border-hairline bg-card p-5 sm:p-6 space-y-4"
+                  className="rounded-[var(--radius-card)] border border-hairline bg-card p-5 sm:p-6 space-y-4"
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="space-y-2.5 flex-1">
@@ -214,7 +214,7 @@ export function SavedOpportunitiesPage({
                         e.preventDefault();
                         onNavigate(detailHref);
                       }}
-                      className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover whitespace-nowrap"
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-bold text-ink hover:bg-accent-hover whitespace-nowrap"
                     >
                       <span>View details</span>
                       <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -224,7 +224,7 @@ export function SavedOpportunitiesPage({
                       type="button"
                       disabled={isPending}
                       onClick={() => void handleRemove(opportunity.id, opportunity.title)}
-                      className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2 text-sm font-semibold text-ink hover:border-primary/40 hover:text-primary disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2 text-sm font-semibold text-ink hover:border-primary/40 hover:text-primary disabled:opacity-50 whitespace-nowrap cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>{isPending ? 'Removing...' : 'Remove'}</span>

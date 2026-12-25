@@ -274,7 +274,7 @@ export function OpportunityDetailPage({
             href={opportunity.apply_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
           >
             <span>
               {opportunity.labels.isExpired
@@ -300,7 +300,7 @@ export function OpportunityDetailPage({
             type="button"
             onClick={() => setReportOpen((prev) => !prev)}
             aria-expanded={reportOpen}
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-canvas px-4 py-2.5 text-sm font-semibold text-ink hover:text-primary cursor-pointer"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-canvas px-4 py-2.5 text-sm font-semibold text-ink hover:text-primary cursor-pointer"
           >
             <Flag className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Report this listing</span>
@@ -369,7 +369,7 @@ export function OpportunityDetailPage({
       {reportOpen && (
         <section
           aria-labelledby="report-heading"
-          className="ofu-fade-in rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-4"
+          className="rounded-[var(--radius-card)] border border-hairline bg-card p-6 space-y-4"
         >
           <h2 id="report-heading" className="text-lg font-semibold text-primary">
             Report this listing

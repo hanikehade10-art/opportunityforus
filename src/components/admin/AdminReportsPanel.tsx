@@ -61,7 +61,7 @@ export function AdminReportsPanel({
         <button
           type="button"
           onClick={() => setFilter('all')}
-          className={`ofu-btn-interactive min-h-10 rounded-[var(--radius-control)] border px-3.5 text-xs font-semibold cursor-pointer ${
+          className={`min-h-10 rounded-[var(--radius-control)] border px-3.5 text-xs font-semibold cursor-pointer ${
             filter === 'all'
               ? 'border-primary bg-primary text-surface-white'
               : 'border-hairline bg-card text-primary hover:bg-surface-white'
@@ -76,7 +76,7 @@ export function AdminReportsPanel({
               key={opt.value}
               type="button"
               onClick={() => setFilter(opt.value)}
-              className={`ofu-btn-interactive min-h-10 rounded-[var(--radius-control)] border px-3.5 text-xs font-semibold cursor-pointer ${
+              className={`min-h-10 rounded-[var(--radius-control)] border px-3.5 text-xs font-semibold cursor-pointer ${
                 filter === opt.value
                   ? 'border-primary bg-primary text-surface-white'
                   : 'border-hairline bg-card text-primary hover:bg-surface-white'
@@ -109,7 +109,7 @@ export function AdminReportsPanel({
           {visible.map((rep) => (
             <article
               key={rep.id}
-              className="ofu-card-enter rounded-[var(--radius-card)] border border-hairline bg-card p-5 space-y-4"
+              className="rounded-[var(--radius-card)] border border-hairline bg-card p-5 space-y-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
@@ -141,7 +141,7 @@ export function AdminReportsPanel({
                   <button
                     type="button"
                     onClick={() => onNavigate(`/opportunities/${rep.opportunity_slug}`)}
-                    className="ofu-btn-interactive inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-primary hover:border-primary/40 cursor-pointer"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-primary hover:border-primary/40 cursor-pointer"
                   >
                     <span>View listing</span>
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -178,7 +178,7 @@ export function AdminReportsPanel({
                   type="button"
                   disabled={busyId === rep.id}
                   onClick={() => void handleAction(rep, 'reviewing')}
-                  className="ofu-btn-interactive min-h-10 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 text-xs font-semibold text-primary hover:border-primary/40 disabled:opacity-60 cursor-pointer"
+                  className="min-h-10 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 text-xs font-semibold text-primary hover:border-primary/40 disabled:opacity-60 cursor-pointer"
                 >
                   Mark reviewed
                 </button>
@@ -186,7 +186,7 @@ export function AdminReportsPanel({
                   type="button"
                   disabled={busyId === rep.id}
                   onClick={() => void handleAction(rep, 'resolved')}
-                  className="ofu-btn-interactive min-h-10 rounded-[var(--radius-control)] bg-primary px-3.5 text-xs font-semibold text-surface-white hover:bg-primary-hover disabled:opacity-60 cursor-pointer"
+                  className="min-h-10 rounded-[var(--radius-control)] bg-primary px-3.5 text-xs font-semibold text-surface-white hover:bg-primary-hover disabled:opacity-60 cursor-pointer"
                 >
                   Mark acted on
                 </button>
@@ -194,7 +194,7 @@ export function AdminReportsPanel({
                   type="button"
                   disabled={busyId === rep.id}
                   onClick={() => void handleAction(rep, 'dismissed')}
-                  className="ofu-btn-interactive min-h-10 rounded-[var(--radius-control)] border border-hairline bg-canvas px-3.5 text-xs font-semibold text-ink-muted hover:text-primary disabled:opacity-60 cursor-pointer"
+                  className="min-h-10 rounded-[var(--radius-control)] border border-hairline bg-canvas px-3.5 text-xs font-semibold text-ink-muted hover:text-primary disabled:opacity-60 cursor-pointer"
                 >
                   Dismiss
                 </button>

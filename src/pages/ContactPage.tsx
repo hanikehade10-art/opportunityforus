@@ -269,7 +269,7 @@ export function ContactPage({
             <button
               type="submit"
               disabled={submitting}
-              className="ofu-btn-interactive inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-50 sm:w-auto cursor-pointer"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-50 sm:w-auto cursor-pointer"
             >
               <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{submitting ? 'Preparing...' : 'Prepare email'}</span>
@@ -293,7 +293,7 @@ export function ContactPage({
               <div className="flex flex-wrap gap-2.5">
                 <a
                   href={preparedMailto}
-                  className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-primary px-4 py-2 text-sm font-semibold text-surface-white hover:bg-primary-hover"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-primary px-4 py-2 text-sm font-semibold text-surface-white hover:bg-primary-hover"
                 >
                   <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Open in email app</span>
@@ -301,7 +301,7 @@ export function ContactPage({
                 <button
                   type="button"
                   onClick={handleCopyMessage}
-                  className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-primary/35 bg-surface-white px-4 py-2 text-sm font-semibold text-primary hover:bg-card cursor-pointer"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-primary/35 bg-surface-white px-4 py-2 text-sm font-semibold text-primary hover:bg-card cursor-pointer"
                 >
                   {copied ? (
                     <>
@@ -379,7 +379,7 @@ export function ContactPage({
                   e.preventDefault();
                   onNavigate('/explore');
                 }}
-                className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-primary px-4 py-2 text-sm font-semibold text-surface-white hover:bg-primary-hover"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-primary px-4 py-2 text-sm font-semibold text-surface-white hover:bg-primary-hover"
               >
                 <span>Browse listings</span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -390,7 +390,7 @@ export function ContactPage({
                   e.preventDefault();
                   onNavigate('/for-organisations');
                 }}
-                className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-primary/35 bg-surface-white px-4 py-2 text-sm font-semibold text-primary hover:bg-canvas"
+                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-primary/35 bg-surface-white px-4 py-2 text-sm font-semibold text-primary hover:bg-canvas"
               >
                 Submit an opportunity
               </a>

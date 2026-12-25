@@ -54,7 +54,7 @@ export function OpportunitySearchBar({
         </div>
         <button
           type="submit"
-          className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-lg bg-[#FCA311] px-6 py-2 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#FCA311] px-6 py-2 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] whitespace-nowrap shrink-0 cursor-pointer"
         >
           {buttonLabel}
         </button>

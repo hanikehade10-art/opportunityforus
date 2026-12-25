@@ -326,7 +326,7 @@ export function AdminListingForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="ofu-fade-in rounded-[var(--radius-card)] border border-hairline bg-card p-5 sm:p-7 space-y-6"
+      className="rounded-[var(--radius-card)] border border-hairline bg-card p-5 sm:p-7 space-y-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-4">
         <div>
@@ -340,7 +340,7 @@ export function AdminListingForm({
         <button
           type="button"
           onClick={onCancel}
-          className="ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-sm font-semibold text-primary hover:border-primary/40 cursor-pointer"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-sm font-semibold text-primary hover:border-primary/40 cursor-pointer"
         >
           <X className="h-4 w-4" aria-hidden="true" />
           <span>Cancel</span>
@@ -509,7 +509,7 @@ export function AdminListingForm({
               type="button"
               disabled={creatingOrg}
               onClick={() => void handleAddOrg()}
-              className="ofu-btn-interactive inline-flex min-h-10 items-center justify-center rounded-[var(--radius-control)] bg-primary px-4 text-xs font-semibold text-surface-white hover:bg-primary-hover disabled:opacity-60 cursor-pointer"
+              className="inline-flex min-h-10 items-center justify-center rounded-[var(--radius-control)] bg-primary px-4 text-xs font-semibold text-surface-white hover:bg-primary-hover disabled:opacity-60 cursor-pointer"
             >
               {creatingOrg ? 'Adding...' : 'Save & select organisation'}
             </button>
@@ -803,7 +803,7 @@ export function AdminListingForm({
                   key={tag.id}
                   type="button"
                   onClick={() => toggleTag(tag.id)}
-                  className={`ofu-btn-interactive min-h-9 rounded-[var(--radius-control)] border px-3 py-1 text-xs font-semibold cursor-pointer ${
+                  className={`min-h-9 rounded-[var(--radius-control)] border px-3 py-1 text-xs font-semibold cursor-pointer ${
                     active
                       ? 'border-primary bg-primary text-surface-white'
                       : 'border-hairline bg-surface-white text-ink hover:border-primary/40'
@@ -854,7 +854,7 @@ export function AdminListingForm({
       <div className="rounded-[var(--radius-card)] border border-verified/35 bg-verified-surface p-4 sm:p-5 space-y-3">
         <div className="flex items-center gap-2 text-verified">
           <ShieldCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <h3 className="font-sans text-sm font-extrabold text-primary">
+          <h3 className="font-sans text-sm font-bold text-primary">
             Verification (admins only)
           </h3>
         </div>
@@ -941,7 +941,7 @@ export function AdminListingForm({
           <button
             type="submit"
             disabled={saving}
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-60 cursor-pointer"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-60 cursor-pointer"
           >
             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
             <span>{saving ? 'Saving...' : isEditing ? 'Save changes' : 'Create listing'}</span>
@@ -949,7 +949,7 @@ export function AdminListingForm({
           <button
             type="button"
             onClick={onCancel}
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-sm font-semibold text-primary hover:border-primary/40 cursor-pointer"
+            className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-sm font-semibold text-primary hover:border-primary/40 cursor-pointer"
           >
             Cancel
           </button>
@@ -960,7 +960,7 @@ export function AdminListingForm({
             type="button"
             disabled={saving}
             onClick={() => onRequestDelete(initialItem)}
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-red-300 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-900 hover:bg-red-100 disabled:opacity-60 cursor-pointer"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-red-300 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-900 hover:bg-red-100 disabled:opacity-60 cursor-pointer"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             <span>Delete</span>

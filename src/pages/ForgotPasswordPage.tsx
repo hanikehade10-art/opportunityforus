@@ -117,7 +117,7 @@ export function ForgotPasswordPage({
             <button
               type="submit"
               disabled={submitting || !authAvailable}
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
             >
               {submitting ? 'Sending link...' : 'Send reset link'}
             </button>

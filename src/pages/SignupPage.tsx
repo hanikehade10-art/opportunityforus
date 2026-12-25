@@ -321,7 +321,7 @@ export function SignupPage({
             <div className="pt-1">
               <label
                 htmlFor="signup-consent"
-                className="flex min-h-12 items-start gap-3 rounded-[var(--radius-control)] border border-hairline bg-canvas px-3.5 py-3 text-sm leading-snug text-ink cursor-pointer transition-colors hover:border-primary/40 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#0B1F44]"
+                className="flex min-h-12 items-start gap-3 rounded-[var(--radius-control)] border border-hairline bg-canvas px-3.5 py-3 text-sm leading-snug text-ink cursor-pointer hover:border-primary/40 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#0B1F44]"
               >
                 <input
                   id="signup-consent"
@@ -367,7 +367,7 @@ export function SignupPage({
             <button
               type="submit"
               disabled={submitting || !authAvailable || !acceptedTerms}
-              className="ofu-btn-interactive inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-[#FCA311] px-5 py-2.5 text-sm font-bold text-[#0B1F44] transition-colors duration-150 hover:bg-[#E5920A] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-[#FCA311] px-5 py-2.5 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {submitting ? 'Creating account...' : 'Create Account'}
             </button>

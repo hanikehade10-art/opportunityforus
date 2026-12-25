@@ -252,7 +252,7 @@ export function LoginPage({
             <button
               type="submit"
               disabled={submitting || !authAvailable}
-              className="ofu-btn-interactive inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-[#FCA311] px-5 py-2.5 text-sm font-bold text-[#0B1F44] transition-colors duration-150 hover:bg-[#E5920A] disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-[#FCA311] px-5 py-2.5 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] disabled:opacity-50 cursor-pointer"
             >
               {submitting ? 'Logging in...' : 'Log in'}
             </button>

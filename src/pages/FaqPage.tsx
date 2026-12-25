@@ -54,11 +54,11 @@ export function FaqPage({ hasPreviousPage, onBack, onNavigate }: FaqPageProps) {
                   aria-expanded={isOpen}
                   aria-controls={panelId}
                   onClick={() => setOpenId(isOpen ? null : item.id)}
-                  className="flex min-h-14 w-full items-center justify-between gap-4 px-5 py-4 text-left text-base font-semibold text-primary hover:bg-surface-white/60 transition-colors duration-150 cursor-pointer"
+                  className="flex min-h-14 w-full items-center justify-between gap-4 px-5 py-4 text-left text-base font-semibold text-primary hover:bg-surface-white/60 cursor-pointer"
                 >
                   <span>{item.question}</span>
                   <ChevronDown
-                    className={`h-5 w-5 shrink-0 text-primary transition-transform duration-200 ${
+                    className={`h-5 w-5 shrink-0 text-primary ${
                       isOpen ? 'rotate-180' : ''
                     }`}
                     aria-hidden="true"
@@ -104,7 +104,7 @@ export function FaqPage({ hasPreviousPage, onBack, onNavigate }: FaqPageProps) {
               e.preventDefault();
               onNavigate('/contact');
             }}
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
           >
             <span>Go to Contact</span>
             <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -115,7 +115,7 @@ export function FaqPage({ hasPreviousPage, onBack, onNavigate }: FaqPageProps) {
               e.preventDefault();
               onNavigate('/for-organisations');
             }}
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-primary px-5 py-2.5 text-sm font-semibold text-surface-white hover:bg-primary-hover"
+            className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-primary px-5 py-2.5 text-sm font-semibold text-surface-white hover:bg-primary-hover"
           >
             For Organisations
           </a>

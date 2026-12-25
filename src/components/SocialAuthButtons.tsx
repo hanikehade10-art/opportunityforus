@@ -82,7 +82,7 @@ export function SocialAuthButtons({
           type="button"
           disabled={isBusy}
           onClick={() => void handleProvider('google')}
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-sm font-semibold text-primary transition-colors duration-150 hover:border-primary/45 hover:bg-canvas disabled:opacity-50 cursor-pointer"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-sm font-semibold text-primary hover:border-primary/45 hover:bg-canvas disabled:opacity-50 cursor-pointer"
         >
           <svg
             className="h-4 w-4 shrink-0"
@@ -119,7 +119,7 @@ export function SocialAuthButtons({
           type="button"
           disabled={isBusy}
           onClick={() => void handleProvider('github')}
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-sm font-semibold text-primary transition-colors duration-150 hover:border-primary/45 hover:bg-canvas disabled:opacity-50 cursor-pointer"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-sm font-semibold text-primary hover:border-primary/45 hover:bg-canvas disabled:opacity-50 cursor-pointer"
         >
           <svg
             className="h-4 w-4 shrink-0 fill-current"

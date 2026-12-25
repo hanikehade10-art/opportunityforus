@@ -220,7 +220,7 @@ export function DashboardPage({
     (c) => c.slug !== 'hackathons'
   );
 
-  // Missing profile details for "Make this yours" (education is never required or nagged)
+  // Missing profile details for"Make this yours" (education is never required or nagged)
   const missingProfileItems: Array<{ key: string; label: string }> = [];
   if (!profile?.interests || profile.interests.length === 0) {
     missingProfileItems.push({ key: 'interests', label: 'Interests' });
@@ -264,7 +264,7 @@ export function DashboardPage({
               e.preventDefault();
               onNavigate(`/explore?category=${encodeURIComponent(cat.slug)}`);
             }}
-            className="ofu-card-interactive flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-hairline bg-canvas p-3.5 text-left hover:border-[#4B6CB7]"
+            className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-hairline bg-canvas p-3.5 text-left hover:border-[#4B6CB7]"
           >
             <div className="min-w-0">
               <p className="text-sm font-semibold text-[#0B1F44] truncate">
@@ -288,7 +288,7 @@ export function DashboardPage({
         <button
           type="button"
           onClick={() => onNavigate('/account')}
-          className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-[#FCA311] px-4 py-2 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] cursor-pointer"
+          className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-[#FCA311] px-4 py-2 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] cursor-pointer"
         >
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
           <span>Set your interests</span>
@@ -347,7 +347,7 @@ export function DashboardPage({
                       e.preventDefault();
                       onNavigate('/admin');
                     }}
-                    className="ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] bg-[#FCA311] px-3.5 py-2 text-xs font-bold text-[#0B1F44] hover:bg-[#E5920A]"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] bg-[#FCA311] px-3.5 py-2 text-xs font-bold text-[#0B1F44] hover:bg-[#E5920A]"
                   >
                     <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Add a listing</span>
@@ -418,7 +418,7 @@ export function DashboardPage({
                   onClick={() =>
                     onNavigate('/explore?category=hackathons')
                   }
-                  className="ofu-btn-interactive inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-[#FCA311]/70 bg-[#FCA311] px-3.5 py-1.5 text-xs font-bold text-[#0B1F44] hover:bg-[#E5920A] cursor-pointer"
+                  className="inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-[#FCA311]/70 bg-[#FCA311] px-3.5 py-1.5 text-xs font-bold text-[#0B1F44] hover:bg-[#E5920A] cursor-pointer"
                 >
                   Hackathons
                 </button>
@@ -427,7 +427,7 @@ export function DashboardPage({
                   onClick={() =>
                     onNavigate('/explore?deadline=closing_soon&sort=closing_soon')
                   }
-                  className="ofu-btn-interactive inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
+                  className="inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
                 >
                   Closing soon
                 </button>
@@ -436,14 +436,14 @@ export function DashboardPage({
                   onClick={() =>
                     onNavigate('/explore?deadline=opens_soon&sort=opening_soon')
                   }
-                  className="ofu-btn-interactive inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
+                  className="inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
                 >
                   Opens soon
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('/explore?format=online')}
-                  className="ofu-btn-interactive inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
+                  className="inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
                 >
                   Online
                 </button>
@@ -460,7 +460,7 @@ export function DashboardPage({
                         `/explore?category=${encodeURIComponent(cat.slug)}`
                       )
                     }
-                    className="ofu-btn-interactive inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-white/20 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/15 cursor-pointer"
+                    className="inline-flex min-h-10 shrink-0 items-center rounded-[var(--radius-control)] border border-white/20 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/15 cursor-pointer"
                   >
                     {cat.name}
                   </button>
@@ -495,7 +495,7 @@ export function DashboardPage({
                 <button
                   type="button"
                   onClick={() => handleSearchSubmit(searchDraft)}
-                  className="ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] bg-[#0B1F44] px-4 py-2 text-xs font-semibold text-white hover:bg-[#132E63] cursor-pointer"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] bg-[#0B1F44] px-4 py-2 text-xs font-semibold text-white hover:bg-[#132E63] cursor-pointer"
                 >
                   <span>Open in Explore</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -536,7 +536,7 @@ export function DashboardPage({
             </div>
           )}
 
-          {/* Compact "Make this yours" Profile Card */}
+          {/* Compact"Make this yours" Profile Card */}
           <section aria-label="Profile customisation">
             <div className="rounded-[var(--radius-card)] border border-hairline bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(11,31,68,0.04)] flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1.5">
@@ -592,7 +592,7 @@ export function DashboardPage({
                 <button
                   type="button"
                   onClick={() => onNavigate('/account')}
-                  className={`ofu-btn-interactive inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] px-4 py-2 text-sm font-bold cursor-pointer ${
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] px-4 py-2 text-sm font-bold cursor-pointer ${
                     missingProfileItems.length > 0
                       ? 'bg-[#FCA311] text-[#0B1F44] hover:bg-[#E5920A]'
                       : 'border border-hairline bg-canvas text-[#0B1F44] hover:border-primary/40'
@@ -663,7 +663,7 @@ export function DashboardPage({
                       <button
                         type="button"
                         onClick={() => onNavigate('/account')}
-                        className="ofu-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-[#FCA311] px-4 py-2 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] cursor-pointer"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-[#FCA311] px-4 py-2 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] cursor-pointer"
                       >
                         <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
                         <span>Add your interests</span>

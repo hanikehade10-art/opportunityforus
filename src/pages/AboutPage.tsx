@@ -113,7 +113,7 @@ export function AboutPage({ hasPreviousPage, onBack, onNavigate }: AboutPageProp
             e.preventDefault();
             onNavigate('/explore');
           }}
-          className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
         >
           <span>Explore Opportunities</span>
           <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -124,7 +124,7 @@ export function AboutPage({ hasPreviousPage, onBack, onNavigate }: AboutPageProp
             e.preventDefault();
             onNavigate('/faq');
           }}
-          className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-primary/35 bg-card px-5 py-2.5 text-sm font-semibold text-primary hover:bg-surface-white"
+          className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-primary/35 bg-card px-5 py-2.5 text-sm font-semibold text-primary hover:bg-surface-white"
         >
           Read the FAQ
         </a>
@@ -134,7 +134,7 @@ export function AboutPage({ hasPreviousPage, onBack, onNavigate }: AboutPageProp
             e.preventDefault();
             onNavigate('/for-organisations');
           }}
-          className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-primary px-5 py-2.5 text-sm font-semibold text-surface-white hover:bg-primary-hover"
+          className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-primary px-5 py-2.5 text-sm font-semibold text-surface-white hover:bg-primary-hover"
         >
           For Organisations
         </a>

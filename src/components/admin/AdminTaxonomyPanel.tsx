@@ -208,7 +208,7 @@ export function AdminTaxonomyPanel({
             <button
               type="submit"
               disabled={busy}
-              className="ofu-btn-interactive inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] bg-accent px-4 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-60 cursor-pointer"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] bg-accent px-4 text-sm font-bold text-ink hover:bg-accent-hover disabled:opacity-60 cursor-pointer"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>Add category</span>
@@ -243,14 +243,14 @@ export function AdminTaxonomyPanel({
                       type="button"
                       disabled={busy}
                       onClick={() => void handleSaveCategoryEdit(cat.id)}
-                      className="ofu-btn-interactive min-h-9 rounded-[var(--radius-control)] bg-primary px-3.5 text-xs font-semibold text-surface-white cursor-pointer"
+                      className="min-h-9 rounded-[var(--radius-control)] bg-primary px-3.5 text-xs font-semibold text-surface-white cursor-pointer"
                     >
                       Save
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingCatId(null)}
-                      className="ofu-btn-interactive min-h-9 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 text-xs font-semibold text-primary cursor-pointer"
+                      className="min-h-9 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 text-xs font-semibold text-primary cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -285,7 +285,7 @@ export function AdminTaxonomyPanel({
                         disabled={busy || idx === 0}
                         onClick={() => void handleMove(idx, -1)}
                         aria-label={`Move ${cat.name} up`}
-                        className="ofu-btn-interactive inline-flex min-h-9 min-w-9 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white text-primary disabled:opacity-35 cursor-pointer"
+                        className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white text-primary disabled:opacity-35 cursor-pointer"
                       >
                         <ArrowUp className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -294,7 +294,7 @@ export function AdminTaxonomyPanel({
                         disabled={busy || idx === categories.length - 1}
                         onClick={() => void handleMove(idx, 1)}
                         aria-label={`Move ${cat.name} down`}
-                        className="ofu-btn-interactive inline-flex min-h-9 min-w-9 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white text-primary disabled:opacity-35 cursor-pointer"
+                        className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-surface-white text-primary disabled:opacity-35 cursor-pointer"
                       >
                         <ArrowDown className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -305,7 +305,7 @@ export function AdminTaxonomyPanel({
                           setEditCatName(cat.name);
                           setEditCatDesc(cat.description);
                         }}
-                        className="ofu-btn-interactive min-h-9 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-primary cursor-pointer"
+                        className="min-h-9 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-primary cursor-pointer"
                       >
                         Rename / edit
                       </button>
@@ -313,7 +313,7 @@ export function AdminTaxonomyPanel({
                         type="button"
                         disabled={busy}
                         onClick={() => void handleToggleActive(cat)}
-                        className="ofu-btn-interactive min-h-9 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-ink hover:text-primary cursor-pointer"
+                        className="min-h-9 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 text-xs font-semibold text-ink hover:text-primary cursor-pointer"
                       >
                         {cat.is_active ? 'Deactivate' : 'Activate'}
                       </button>
@@ -360,7 +360,7 @@ export function AdminTaxonomyPanel({
           <button
             type="submit"
             disabled={busy}
-            className="ofu-btn-interactive inline-flex min-h-10 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold text-surface-white hover:bg-primary-hover disabled:opacity-60 cursor-pointer"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold text-surface-white hover:bg-primary-hover disabled:opacity-60 cursor-pointer"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>Add tag</span>

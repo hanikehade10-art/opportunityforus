@@ -7,36 +7,48 @@ import {
   Palette,
   Sprout,
 } from 'lucide-react';
-import heroOpportunitiesImg from '../assets/images/hero_african_opportunities_1797687581675.jpg';
-import scholarshipsEducationImg from '../assets/images/ofu_scholarships_education_1797687582938.jpg';
-import techHackathonImg from '../assets/images/ofu_tech_hackathon_1797687582940.jpg';
-import entrepreneurshipConferenceImg from '../assets/images/ofu_entrepreneurship_conference_1797687583658.jpg';
-import agricultureFarmingImg from '../assets/images/ofu_agriculture_farming_1797687586277.jpg';
-import creativeArtisansImg from '../assets/images/ofu_creative_artisans_1797687585022.jpg';
+import heroOpportunitiesImg from '../assets/images/hero_african_opportunities.webp';
+import scholarshipsEducationImg from '../assets/images/ofu_scholarships_education.webp';
+import techHackathonImg from '../assets/images/ofu_tech_hackathon.webp';
+import entrepreneurshipConferenceImg from '../assets/images/ofu_entrepreneurship_conference.webp';
+import agricultureFarmingImg from '../assets/images/ofu_agriculture_farming.webp';
+import creativeArtisansImg from '../assets/images/ofu_creative_artisans.webp';
 
 export const HOMEPAGE_PHOTOS = {
   hero: {
     src: heroOpportunitiesImg,
+    width: 960,
+    height: 536,
     alt: 'Diverse African professionals, students, entrepreneurs, and creatives collaborating around a wooden table inside a sunlit innovation hub in Lagos',
   },
   education: {
     src: scholarshipsEducationImg,
+    width: 720,
+    height: 538,
     alt: 'African university students studying together with textbooks, handwritten notes, and a laptop inside a bright modern library',
   },
   technology: {
     src: techHackathonImg,
+    width: 640,
+    height: 478,
     alt: 'Young African software developers and designers collaborating around laptops and interface sketches at a modern tech hackathon',
   },
   agriculture: {
     src: agricultureFarmingImg,
+    width: 640,
+    height: 478,
     alt: 'African farmers and agricultural specialists inspecting lush green vegetable crops alongside modern drip irrigation lines in morning sunlight',
   },
   creative: {
     src: creativeArtisansImg,
+    width: 720,
+    height: 538,
     alt: 'African fashion designer and skilled tailor working together with vibrant woven fabrics, patterns, and a sewing machine inside a sunlit atelier',
   },
   trust: {
     src: entrepreneurshipConferenceImg,
+    width: 640,
+    height: 478,
     alt: 'African entrepreneurs and an experienced mentor engaged in an open mentorship and networking discussion at a bright modern conference venue',
   },
 } as const;
@@ -44,6 +56,8 @@ export const HOMEPAGE_PHOTOS = {
 interface EditorialPhotoProps {
   src: string;
   alt: string;
+  width: number;
+  height: number;
   className?: string;
   imgClassName?: string;
   priority?: boolean;
@@ -53,6 +67,8 @@ interface EditorialPhotoProps {
 export function EditorialPhoto({
   src,
   alt,
+  width,
+  height,
   className = '',
   imgClassName = '',
   priority = false,
@@ -65,11 +81,11 @@ export function EditorialPhoto({
       <div
         role="img"
         aria-label={alt}
-        className={`flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#0B1F44] via-[#17336B] to-[#4B6CB7] text-white p-6 text-center ${className}`}
+        className={`flex flex-col items-center justify-center gap-2 bg-[#0B1F44] text-white p-6 text-center ${className}`}
       >
         <ImageIcon className="h-7 w-7 text-[#FCA311]" aria-hidden="true" />
         {fallbackLabel && (
-          <span className="font-display text-sm font-semibold text-white/90">
+          <span className="font-display text-sm font-bold text-white/90">
             {fallbackLabel}
           </span>
         )}
@@ -82,6 +98,8 @@ export function EditorialPhoto({
       <img
         src={src}
         alt={alt}
+        width={width}
+        height={height}
         loading={priority ? 'eager' : 'lazy'}
         decoding="async"
         fetchPriority={priority ? 'high' : 'auto'}
@@ -159,28 +177,29 @@ export function CategoryPhotoBento({
             onClick={() =>
               onNavigate(`/explore?category=${encodeURIComponent(item.categorySlug)}`)
             }
-            className={`${item.colSpan} ${item.aspect} group relative overflow-hidden rounded-2xl border border-hairline bg-[#0B1F44] text-left cursor-pointer shadow-[0_8px_24px_-16px_rgba(11,31,68,0.28)]`}
+            className={`${item.colSpan} ${item.aspect} group relative overflow-hidden rounded-2xl border border-hairline bg-[#0B1F44] text-left cursor-pointer shadow-[0_8px_24px_-16px_rgba(11,31,68,0.28)] hover:border-[#4B6CB7]`}
           >
             <EditorialPhoto
               src={item.photo.src}
               alt={item.photo.alt}
+              width={item.photo.width}
+              height={item.photo.height}
               fallbackLabel={item.kicker}
               className="absolute inset-0 h-full w-full"
-              imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.04]"
             />
 
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-[#0B1F44]/90 via-[#0B1F44]/35 to-transparent transition-opacity duration-300 group-hover:from-[#0B1F44]/95"
+              className="absolute inset-0 bg-gradient-to-t from-[#0B1F44]/90 via-[#0B1F44]/35 to-transparent group-hover:from-[#0B1F44]/95"
             />
 
             <div className="relative z-10 flex h-full flex-col justify-between p-5 sm:p-6">
               <div className="flex items-start justify-between gap-3">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-white/15 text-[#FCA311] backdrop-blur-sm">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[#0B1F44]/85 text-[#FCA311]">
                   <Icon className="h-4.5 w-4.5" aria-hidden="true" />
                 </span>
                 <ArrowUpRight
-                  className="h-5 w-5 shrink-0 text-white/80 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#FCA311]"
+                  className="h-5 w-5 shrink-0 text-white/80 group-hover:text-[#FCA311]"
                   aria-hidden="true"
                 />
               </div>

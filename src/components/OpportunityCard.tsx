@@ -33,7 +33,7 @@ export function OpportunityCard({
 
   return (
     <article
-      className={`ofu-card-interactive ofu-card-enter relative focus-within:z-20 flex flex-col justify-between rounded-[var(--radius-card)] border border-hairline bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(11,31,68,0.04)] space-y-4 ${className}`}
+      className={`relative focus-within:z-20 flex flex-col justify-between rounded-[var(--radius-card)] border border-hairline bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(11,31,68,0.04)] hover:border-[#4B6CB7]/55 space-y-4 ${className}`}
     >
       <div className="space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -55,7 +55,7 @@ export function OpportunityCard({
                 e.preventDefault();
                 onNavigate(href);
               }}
-              className="hover:text-[#4B6CB7] transition-colors"
+              className="hover:text-[#4B6CB7]"
             >
               {opportunity.title}
             </a>
@@ -113,11 +113,11 @@ export function OpportunityCard({
             e.preventDefault();
             onNavigate(href);
           }}
-          className="group ofu-btn-interactive inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[#0B1F44] px-4 text-sm font-semibold text-white hover:bg-[#071633] whitespace-nowrap sm:flex-none"
+          className="group inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[#0B1F44] px-4 text-sm font-semibold text-white hover:bg-[#071633] whitespace-nowrap sm:flex-none"
         >
           <span>View details</span>
           <ArrowRight
-            className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 text-[#FCA311]"
+            className="h-4 w-4 shrink-0 text-[#FCA311]"
             aria-hidden="true"
           />
         </a>

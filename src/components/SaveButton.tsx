@@ -76,21 +76,14 @@ export function SaveButton({
 
   const baseClass =
     variant === 'detail'
-      ? 'ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60'
-      : 'ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] px-3.5 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60';
+      ? 'inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60'
+      : 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] px-3.5 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60';
 
   const stateClass = saved
     ? 'border border-verified/45 bg-verified-surface text-primary hover:bg-verified-surface/80'
     : variant === 'detail'
       ? 'bg-primary text-surface-white hover:bg-primary-hover'
       : 'border border-hairline bg-surface-white text-primary hover:border-primary/40 hover:bg-canvas';
-
-  const reactionClass =
-    justReacted === 'saved'
-      ? 'scale-[1.03] ring-2 ring-verified/40'
-      : justReacted === 'removed'
-        ? 'scale-[0.98]'
-        : '';
 
   return (
     <button
@@ -99,13 +92,11 @@ export function SaveButton({
       disabled={pending}
       aria-pressed={saved}
       aria-label={saved ? `Remove ${opportunity.title} from saved` : `Save ${opportunity.title}`}
-      className={`${baseClass} ${stateClass} ${reactionClass}`}
+      className={`${baseClass} ${stateClass}`}
     >
       {saved ? (
         <BookmarkCheck
-          className={`h-4 w-4 shrink-0 text-verified transition-transform duration-150 ${
-            justReacted === 'saved' ? 'scale-110' : ''
-          }`}
+          className="h-4 w-4 shrink-0 text-verified"
           aria-hidden="true"
         />
       ) : (

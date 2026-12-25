@@ -159,7 +159,7 @@ export function ForOrganisationsPage({
         <div className="flex flex-wrap gap-3">
           <a
             href={mailtoHref}
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-5 py-2.5 text-sm font-bold text-ink hover:bg-accent-hover"
           >
             <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Open submission email</span>
@@ -167,7 +167,7 @@ export function ForOrganisationsPage({
           <button
             type="button"
             onClick={handleCopyTemplate}
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-primary/35 bg-surface-white px-5 py-2.5 text-sm font-semibold text-primary hover:bg-canvas cursor-pointer"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-primary/35 bg-surface-white px-5 py-2.5 text-sm font-semibold text-primary hover:bg-canvas cursor-pointer"
           >
             {copied ? (
               <>
@@ -187,7 +187,7 @@ export function ForOrganisationsPage({
               e.preventDefault();
               onNavigate('/contact');
             }}
-            className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-primary px-5 py-2.5 text-sm font-semibold text-surface-white hover:bg-primary-hover"
+            className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-primary px-5 py-2.5 text-sm font-semibold text-surface-white hover:bg-primary-hover"
           >
             Contact our team
           </a>
