@@ -9,7 +9,9 @@ export type RateLimitScope =
 
 export interface RateLimitRule {
   windowMs: number;
-  maxRequests: number;
+  maxPerIp: number;
+  maxPerIdentifier: number;
+  identifierScope: 'email' | 'ip_target';
   buildFriendlyMessage: (waitText: string) => string;
 }
 
@@ -28,31 +30,41 @@ export function formatWaitTime(retryAfterSeconds: number): string {
 export const RATE_LIMIT_RULES: Record<RateLimitScope, RateLimitRule> = {
   signup: {
     windowMs: FIFTEEN_MINUTES_MS,
-    maxRequests: 5,
+    maxPerIp: 20,
+    maxPerIdentifier: 5,
+    identifierScope: 'email',
     buildFriendlyMessage: (waitText) =>
       `Too many sign-up attempts in a short time. Please wait ${waitText} before trying again.`,
   },
   login: {
     windowMs: FIFTEEN_MINUTES_MS,
-    maxRequests: 10,
+    maxPerIp: 20,
+    maxPerIdentifier: 8,
+    identifierScope: 'email',
     buildFriendlyMessage: (waitText) =>
       `Too many login attempts right now. Please wait ${waitText} before trying again, or use "Forgot password?" if you need a reset link.`,
   },
   password_reset: {
     windowMs: FIFTEEN_MINUTES_MS,
-    maxRequests: 4,
+    maxPerIp: 10,
+    maxPerIdentifier: 4,
+    identifierScope: 'email',
     buildFriendlyMessage: (waitText) =>
       `Too many password reset requests in a short time. Please wait ${waitText} before requesting another link.`,
   },
   report: {
     windowMs: FIFTEEN_MINUTES_MS,
-    maxRequests: 5,
+    maxPerIp: 10,
+    maxPerIdentifier: 5,
+    identifierScope: 'ip_target',
     buildFriendlyMessage: (waitText) =>
       `You have sent several reports in a short time. Please wait ${waitText} before submitting another report.`,
   },
   contact: {
     windowMs: FIFTEEN_MINUTES_MS,
-    maxRequests: 5,
+    maxPerIp: 10,
+    maxPerIdentifier: 5,
+    identifierScope: 'email',
     buildFriendlyMessage: (waitText) =>
       `Too many contact requests in a short time. Please wait ${waitText} before trying again, or email hello.opportunityforus@gmail.com directly.`,
   },
@@ -62,6 +74,7 @@ interface RateLimitBucket {
   timestamps: number[];
 }
 
+// In-memory rate-limit counters stored in this Node.js process
 const rateBuckets = new Map<string, RateLimitBucket>();
 
 function pruneBuckets(nowMs: number): void {
@@ -99,17 +112,96 @@ export function getClientIp(req: Request): string {
   return raw.replace(/^::ffff:/i, '').trim() || 'unknown';
 }
 
+function buildBucketTargets(
+  scope: RateLimitScope,
+  ip: string,
+  extraKeyPart?: string
+): Array<{ bucketKey: string; maxRequests: number }> {
+  const rule = RATE_LIMIT_RULES[scope];
+  const cleanIp = ip.trim() || 'unknown';
+  const cleanExtra = extraKeyPart?.trim().toLowerCase() ?? '';
+
+  const targets: Array<{ bucketKey: string; maxRequests: number }> = [
+    { bucketKey: `${scope}:ip:${cleanIp}`, maxRequests: rule.maxPerIp },
+  ];
+
+  if (cleanExtra) {
+    if (rule.identifierScope === 'email') {
+      targets.push({
+        bucketKey: `${scope}:email:${cleanExtra}`,
+        maxRequests: rule.maxPerIdentifier,
+      });
+    } else {
+      targets.push({
+        bucketKey: `${scope}:target:${cleanIp}|${cleanExtra}`,
+        maxRequests: rule.maxPerIdentifier,
+      });
+    }
+  }
+
+  return targets;
+}
+
+export function checkAndConsumeCombinedRateLimit(
+  scope: RateLimitScope,
+  ip: string,
+  extraKeyPart?: string,
+  nowMs = Date.now()
+):
+  | { allowed: true }
+  | { allowed: false; limitedBy: 'ip' | 'identifier'; retryAfterSeconds: number; message: string } {
+  const rule = RATE_LIMIT_RULES[scope];
+  const targets = buildBucketTargets(scope, ip, extraKeyPart);
+  const cutoff = nowMs - rule.windowMs;
+
+  pruneBuckets(nowMs);
+
+  const prepared: Array<{ bucketKey: string; activeTimestamps: number[] }> = [];
+
+  for (let i = 0; i < targets.length; i++) {
+    const target = targets[i];
+    const existing = rateBuckets.get(target.bucketKey);
+    const activeTimestamps = existing
+      ? existing.timestamps.filter((ts) => ts > cutoff)
+      : [];
+
+    if (activeTimestamps.length >= target.maxRequests) {
+      const oldestInWindow = activeTimestamps[0] ?? nowMs;
+      const retryAfterMs = Math.max(1000, oldestInWindow + rule.windowMs - nowMs);
+      const retryAfterSeconds = Math.ceil(retryAfterMs / 1000);
+      const waitText = formatWaitTime(retryAfterSeconds);
+
+      rateBuckets.set(target.bucketKey, { timestamps: activeTimestamps });
+      return {
+        allowed: false,
+        limitedBy: i === 0 ? 'ip' : 'identifier',
+        retryAfterSeconds,
+        message: rule.buildFriendlyMessage(waitText),
+      };
+    }
+
+    prepared.push({ bucketKey: target.bucketKey, activeTimestamps });
+  }
+
+  for (const item of prepared) {
+    item.activeTimestamps.push(nowMs);
+    rateBuckets.set(item.bucketKey, { timestamps: item.activeTimestamps });
+  }
+
+  return { allowed: true };
+}
+
 export function checkAndConsumeRateLimit(
   scope: RateLimitScope,
   key: string,
   nowMs = Date.now(),
-  overrideRule?: Partial<Pick<RateLimitRule, 'windowMs' | 'maxRequests'>>
+  overrideRule?: Partial<Pick<RateLimitRule, 'windowMs'>> & { maxRequests?: number }
 ):
   | { allowed: true; remaining: number }
   | { allowed: false; retryAfterSeconds: number; message: string } {
   const baseRule = RATE_LIMIT_RULES[scope];
   const windowMs = overrideRule?.windowMs ?? baseRule.windowMs;
-  const maxRequests = overrideRule?.maxRequests ?? baseRule.maxRequests;
+  const maxRequests = overrideRule?.maxRequests ?? baseRule.maxPerIdentifier;
   const bucketKey = `${scope}:${key}`;
 
   pruneBuckets(nowMs);
@@ -154,10 +246,8 @@ export function enforceRouteRateLimit(
   extraKeyPart?: string
 ): boolean {
   const ip = getClientIp(req);
-  const cleanExtra = extraKeyPart?.trim().toLowerCase() ?? '';
-  const compositeKey = cleanExtra ? `${ip}|${cleanExtra}` : ip;
+  const result = checkAndConsumeCombinedRateLimit(scope, ip, extraKeyPart);
 
-  const result = checkAndConsumeRateLimit(scope, compositeKey);
   if (!result.allowed) {
     res.setHeader('Retry-After', String(result.retryAfterSeconds));
     res.status(429).json({
@@ -166,23 +256,6 @@ export function enforceRouteRateLimit(
       retryAfterSeconds: result.retryAfterSeconds,
     });
     return false;
-  }
-
-  // Also enforce an IP-wide cap when a per-identifier key was used so cycling emails/listings cannot bypass IP throttling
-  if (cleanExtra) {
-    const ipCap = RATE_LIMIT_RULES[scope].maxRequests + 5;
-    const ipResult = checkAndConsumeRateLimit(scope, `ip:${ip}`, Date.now(), {
-      maxRequests: ipCap,
-    });
-    if (!ipResult.allowed) {
-      res.setHeader('Retry-After', String(ipResult.retryAfterSeconds));
-      res.status(429).json({
-        code: 'RATE_LIMITED',
-        error: ipResult.message,
-        retryAfterSeconds: ipResult.retryAfterSeconds,
-      });
-      return false;
-    }
   }
 
   return true;
@@ -194,9 +267,11 @@ export function resetRouteRateLimit(
   extraKeyPart?: string
 ): void {
   const ip = getClientIp(req);
-  const cleanExtra = extraKeyPart?.trim().toLowerCase() ?? '';
-  const compositeKey = cleanExtra ? `${ip}|${cleanExtra}` : ip;
-  resetRateLimitKey(scope, compositeKey);
+  const targets = buildBucketTargets(scope, ip, extraKeyPart);
+  // Reset identifier-level counter (e.g. per-email login failures after a valid sign-in)
+  if (targets[1]) {
+    rateBuckets.delete(targets[1].bucketKey);
+  }
 }
 
 // ---------------------------------------------------------------------------

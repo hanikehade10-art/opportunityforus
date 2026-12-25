@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import {
+  checkAndConsumeCombinedRateLimit,
   checkAndConsumeRateLimit,
   clearAllRateLimits,
   formatWaitTime,
@@ -16,7 +17,7 @@ async function runUnitTests() {
   clearAllRateLimits();
   const baseNow = Date.parse('2026-12-24T12:00:00.000Z');
 
-  // 1. Verify all 5 scopes enforce maxRequests + window expiration + friendly messages
+  // 1. Verify all 5 scopes enforce maxPerIdentifier + window expiration + friendly messages
   const scopes: RateLimitScope[] = [
     'signup',
     'login',
@@ -29,7 +30,7 @@ async function runUnitTests() {
     const rule = RATE_LIMIT_RULES[scope];
     const key = `198.51.100.10|${scope}`;
 
-    for (let i = 0; i < rule.maxRequests; i++) {
+    for (let i = 0; i < rule.maxPerIdentifier; i++) {
       const okRes = checkAndConsumeRateLimit(scope, key, baseNow + i * 1000);
       assert.equal(okRes.allowed, true, `${scope} attempt ${i + 1} should succeed`);
     }
@@ -37,9 +38,9 @@ async function runUnitTests() {
     const blocked = checkAndConsumeRateLimit(
       scope,
       key,
-      baseNow + rule.maxRequests * 1000
+      baseNow + rule.maxPerIdentifier * 1000
     );
-    assert.equal(blocked.allowed, false, `${scope} should block after maxRequests`);
+    assert.equal(blocked.allowed, false, `${scope} should block after maxPerIdentifier`);
     if (!blocked.allowed) {
       assert.ok(blocked.retryAfterSeconds > 0);
       assert.ok(
@@ -66,9 +67,59 @@ async function runUnitTests() {
     );
   }
 
+  // 1b. Combined per-IP + per-email checks:
+  // - Same email from different IPs hits the stricter per-email limit (5 for signup, 8 for login)
+  clearAllRateLimits();
+  assert.equal(RATE_LIMIT_RULES.signup.maxPerIp, 20);
+  assert.equal(RATE_LIMIT_RULES.signup.maxPerIdentifier, 5);
+  assert.equal(RATE_LIMIT_RULES.login.maxPerIp, 20);
+  assert.equal(RATE_LIMIT_RULES.login.maxPerIdentifier, 8);
+
+  for (let i = 0; i < RATE_LIMIT_RULES.signup.maxPerIdentifier; i++) {
+    const res = checkAndConsumeCombinedRateLimit(
+      'signup',
+      `198.51.100.${i + 1}`,
+      'TargetUser@Example.com',
+      baseNow + i * 500
+    );
+    assert.equal(res.allowed, true);
+  }
+  const emailBlocked = checkAndConsumeCombinedRateLimit(
+    'signup',
+    '198.51.100.99',
+    'targetuser@example.com',
+    baseNow + 3000
+  );
+  assert.equal(emailBlocked.allowed, false);
+  if (!emailBlocked.allowed) {
+    assert.equal(emailBlocked.limitedBy, 'identifier');
+  }
+
+  // - Shared IP using distinct emails allows up to 20 attempts for login & signup before limiting the IP
+  clearAllRateLimits();
+  for (let i = 0; i < 20; i++) {
+    const res = checkAndConsumeCombinedRateLimit(
+      'login',
+      '203.0.113.50',
+      `person${i}@example.com`,
+      baseNow + i * 500
+    );
+    assert.equal(res.allowed, true, `Shared IP login attempt ${i + 1} should succeed`);
+  }
+  const ipBlocked = checkAndConsumeCombinedRateLimit(
+    'login',
+    '203.0.113.50',
+    'person21@example.com',
+    baseNow + 15_000
+  );
+  assert.equal(ipBlocked.allowed, false);
+  if (!ipBlocked.allowed) {
+    assert.equal(ipBlocked.limitedBy, 'ip');
+  }
+
   // 2. Login rate limit resets cleanly on successful login
   clearAllRateLimits();
-  for (let i = 0; i < RATE_LIMIT_RULES.login.maxRequests; i++) {
+  for (let i = 0; i < RATE_LIMIT_RULES.login.maxPerIdentifier; i++) {
     assert.equal(checkAndConsumeRateLimit('login', '198.51.100.20|a@b.com', baseNow).allowed, true);
   }
   assert.equal(checkAndConsumeRateLimit('login', '198.51.100.20|a@b.com', baseNow).allowed, false);
