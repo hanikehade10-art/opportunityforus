@@ -266,6 +266,20 @@ export function OpportunityDetailPage({
       </section>
 
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-6">
+        {opportunity.image_url && (
+          <figure className="overflow-hidden rounded-[var(--radius-card)] border border-hairline bg-white shadow-[0_6px_24px_-16px_rgba(11,31,68,0.12)]">
+            <img
+              src={opportunity.image_url}
+              alt={opportunity.image_alt || opportunity.title}
+              width={opportunity.image_width ?? 800}
+              height={opportunity.image_height ?? 600}
+              loading="eager"
+              decoding="async"
+              className="mx-auto max-h-[420px] w-full object-contain bg-white"
+            />
+          </figure>
+        )}
+
         {/* Elevated Action Strip */}
         <header className="rounded-[var(--radius-card)] border border-hairline bg-card p-5 sm:p-6 space-y-4 shadow-[0_6px_24px_-16px_rgba(11,31,68,0.18)]">
           {/* Primary Action Buttons */}

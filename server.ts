@@ -67,6 +67,7 @@ import {
   updateAdminOpportunityStatus,
   updateAdminReport,
   updateAdminTag,
+  uploadAdminListingImage,
 } from './server/adminApi';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -246,6 +247,9 @@ function injectPageSeo(
     canonicalUrl: string;
     imageUrl?: string;
     imageAlt?: string;
+    imageType?: string;
+    imageWidth?: number;
+    imageHeight?: number;
   }
 ): string {
   const safeTitle = escapeHtmlAttr(meta.title);
@@ -264,6 +268,9 @@ function injectPageSeo(
   const safeImageAlt = escapeHtmlAttr(
     meta.imageAlt || 'OpportunityForUs (OFU) — Opportunities Without Limits.'
   );
+  const safeImageType = escapeHtmlAttr(meta.imageType || 'image/png');
+  const safeImageWidth = String(meta.imageWidth || 1200);
+  const safeImageHeight = String(meta.imageHeight || 630);
 
   let updated = html
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
@@ -286,9 +293,9 @@ function injectPageSeo(
     `    <meta property="og:site_name" content="OpportunityForUs (OFU)" />`,
     `    <meta property="og:url" content="${safeUrl}" />`,
     `    <meta property="og:image" content="${safeImageUrl}" />`,
-    `    <meta property="og:image:type" content="image/png" />`,
-    `    <meta property="og:image:width" content="1200" />`,
-    `    <meta property="og:image:height" content="630" />`,
+    `    <meta property="og:image:type" content="${safeImageType}" />`,
+    `    <meta property="og:image:width" content="${safeImageWidth}" />`,
+    `    <meta property="og:image:height" content="${safeImageHeight}" />`,
     `    <meta property="og:image:alt" content="${safeImageAlt}" />`,
     `    <meta name="twitter:title" content="${safeTitle}" />`,
     `    <meta name="twitter:description" content="${safeDesc}" />`,
@@ -863,6 +870,21 @@ async function startServer() {
     }
   });
 
+  app.post(
+    '/api/admin/upload-image',
+    express.raw({
+      type: ['image/jpeg', 'image/png', 'image/webp', 'application/octet-stream'],
+      limit: '6mb',
+    }),
+    async (req: Request, res: Response) => {
+      try {
+        handleAdminResult(res, await uploadAdminListingImage(req));
+      } catch {
+        res.status(503).json({ error: 'Could not upload listing image right now.' });
+      }
+    }
+  );
+
   app.post('/api/admin/opportunities/bulk-delete', async (req: Request, res: Response) => {
     try {
       handleAdminResult(res, await bulkDeleteAdminOpportunities(req));
@@ -1145,7 +1167,8 @@ async function startServer() {
       const opp = await queryOpportunityBySlug(slug).catch(() => null);
       const allowIndex =
         indexingOn && Boolean(opp) && !opp?.is_sample && !opp?.labels.isExpired;
-      const ogImageUrl = `${origin}/og-share.png`;
+      const ogImageUrl = opp?.image_url || `${origin}/og-share.png`;
+      const ogImageType = opp?.image_url ? 'image/webp' : 'image/png';
       const meta = opp
         ? {
             title: `${opp.title} — OpportunityForUs (OFU)`,
@@ -1154,7 +1177,10 @@ async function startServer() {
               : opp.summary,
             canonicalUrl: `${origin}/opportunities/${opp.slug}`,
             imageUrl: ogImageUrl,
-            imageAlt: `${opp.title} on OpportunityForUs (OFU)`,
+            imageAlt: opp.image_alt || `${opp.title} on OpportunityForUs (OFU)`,
+            imageType: ogImageType,
+            imageWidth: opp.image_url ? (opp.image_width ?? 800) : 1200,
+            imageHeight: opp.image_url ? (opp.image_height ?? 600) : 630,
           }
         : {
             title: 'This opportunity is no longer available — OpportunityForUs (OFU)',

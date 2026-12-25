@@ -13,7 +13,6 @@ import {
   UserCog,
 } from 'lucide-react';
 import { BackButton } from '../components/BackButton';
-import { OpportunityBadges } from '../components/OpportunityBadges';
 import { OpportunityCard } from '../components/OpportunityCard';
 import { OpportunitySearchBar } from '../components/OpportunitySearchBar';
 import { ProtectedRouteGate } from '../components/ProtectedRouteGate';
@@ -29,7 +28,6 @@ import {
   CategoryRecord,
   DashboardResponse,
   ExploreResponse,
-  formatDeadlineText,
 } from '../types/opportunity';
 
 interface DashboardPageProps {
@@ -503,12 +501,12 @@ export function DashboardPage({
               </div>
 
               {searching && !instantResults ? (
-                <div className="grid gap-4 md:grid-cols-3">
+                <div className="grid gap-3.5 lg:grid-cols-2">
                   <OpportunityCardSkeleton />
                   <OpportunityCardSkeleton />
                 </div>
               ) : instantResults && instantResults.items.length > 0 ? (
-                <div className="grid gap-4 md:grid-cols-3">
+                <div className="grid gap-3.5 lg:grid-cols-2">
                   {instantResults.items.map((item) => (
                     <OpportunityCard
                       key={item.id}
@@ -867,44 +865,12 @@ export function DashboardPage({
               ) : (
                 <div className="space-y-3">
                   {upcomingDeadlines.map(({ opportunity }) => (
-                    <article
+                    <OpportunityCard
                       key={opportunity.id}
-                      className="rounded-[var(--radius-card)] border border-hairline bg-white p-4 sm:p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="space-y-1.5 min-w-0">
-                        <OpportunityBadges
-                          isSample={opportunity.is_sample}
-                          isVerified={opportunity.is_verified}
-                          labels={opportunity.labels}
-                        />
-                        <h3 className="text-base font-semibold text-primary truncate">
-                          <a
-                            href={`/opportunities/${opportunity.slug}`}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              onNavigate(`/opportunities/${opportunity.slug}`);
-                            }}
-                            className="hover:underline underline-offset-4"
-                          >
-                            {opportunity.title}
-                          </a>
-                        </h3>
-                        <p className="text-xs text-ink-muted">
-                          Deadline: {formatDeadlineText(opportunity)}
-                        </p>
-                      </div>
-                      <a
-                        href={`/opportunities/${opportunity.slug}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          onNavigate(`/opportunities/${opportunity.slug}`);
-                        }}
-                        className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[#4B6CB7] hover:text-primary underline underline-offset-4 shrink-0"
-                      >
-                        <span>Open</span>
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </a>
-                    </article>
+                      opportunity={opportunity}
+                      onNavigate={onNavigate}
+                      nextPath="/dashboard"
+                    />
                   ))}
                 </div>
               )}
@@ -945,42 +911,12 @@ export function DashboardPage({
               ) : (
                 <div className="space-y-3">
                   {recentlyViewed.map((item) => (
-                    <article
+                    <OpportunityCard
                       key={item.id}
-                      className="rounded-[var(--radius-card)] border border-hairline bg-white p-4 sm:p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="space-y-1 min-w-0">
-                        <p className="text-xs font-medium text-[#4B6CB7]">
-                          {item.category?.name ?? 'General'}
-                        </p>
-                        <h3 className="text-base font-semibold text-primary truncate">
-                          <a
-                            href={`/opportunities/${item.slug}`}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              onNavigate(`/opportunities/${item.slug}`);
-                            }}
-                            className="hover:underline underline-offset-4"
-                          >
-                            {item.title}
-                          </a>
-                        </h3>
-                        <p className="text-xs text-ink-muted">
-                          {item.organisation?.name} · {formatDeadlineText(item)}
-                        </p>
-                      </div>
-                      <a
-                        href={`/opportunities/${item.slug}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          onNavigate(`/opportunities/${item.slug}`);
-                        }}
-                        className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[#4B6CB7] hover:text-primary underline underline-offset-4 shrink-0"
-                      >
-                        <span>View again</span>
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </a>
-                    </article>
+                      opportunity={item}
+                      onNavigate={onNavigate}
+                      nextPath="/dashboard"
+                    />
                   ))}
                 </div>
               )}

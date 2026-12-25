@@ -40,6 +40,9 @@ export interface OpportunityLabels {
   isRecentlyAdded: boolean;
   isOpensSoon: boolean;
   isOpenNow: boolean;
+  isRolling: boolean;
+  daysUntilClose: number | null;
+  daysUntilOpen: number | null;
 }
 
 export interface OpportunitySummary {
@@ -60,6 +63,10 @@ export interface OpportunitySummary {
   deadline_timezone: string | null;
   is_rolling: boolean;
   published_at: string | null;
+  image_url: string | null;
+  image_alt: string | null;
+  image_width: number | null;
+  image_height: number | null;
   status?: OpportunityStatus;
   is_verified: boolean;
   is_sample: boolean;
@@ -131,12 +138,38 @@ export interface DashboardResponse {
 
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+function getCalendarDayIndex(date: Date, timeZone?: string | null): number | null {
+  if (Number.isNaN(date.getTime())) return null;
+  let formatted: string;
+  try {
+    formatted = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timeZone || 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+  } catch {
+    formatted = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+  }
+  const parts = formatted.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+  const [y, m, d] = parts;
+  return Math.floor(Date.UTC(y, m - 1, d) / ONE_DAY_MS);
+}
 
 export function computeOpportunityLabels(
   input: {
     status?: OpportunityStatus;
     opens_at?: string | null;
     deadline_at: string | null;
+    deadline_timezone?: string | null;
     is_rolling: boolean;
     published_at: string | null;
   },
@@ -148,6 +181,11 @@ export function computeOpportunityLabels(
   let isRecentlyAdded = false;
   let isOpensSoon = false;
   let isOpenNow = false;
+  const isRolling = Boolean(input.is_rolling);
+  let daysUntilClose: number | null = null;
+  let daysUntilOpen: number | null = null;
+
+  const todayDay = getCalendarDayIndex(now, input.deadline_timezone);
 
   const opensMs =
     input.opens_at && !Number.isNaN(Date.parse(input.opens_at))
@@ -155,35 +193,64 @@ export function computeOpportunityLabels(
       : null;
 
   let deadlineMs: number | null = null;
-  if (!isExpired && !input.is_rolling && input.deadline_at) {
+  if (!isExpired && !isRolling && input.deadline_at) {
     const parsedDeadline = Date.parse(input.deadline_at);
     if (!Number.isNaN(parsedDeadline)) {
       deadlineMs = parsedDeadline;
       const diff = deadlineMs - nowMs;
       if (diff <= 0) {
         isExpired = true;
-      } else if (diff <= FOURTEEN_DAYS_MS) {
-        isClosingSoon = true;
+      } else {
+        const deadlineDay = getCalendarDayIndex(
+          new Date(deadlineMs),
+          input.deadline_timezone
+        );
+        daysUntilClose =
+          todayDay !== null && deadlineDay !== null
+            ? Math.max(0, deadlineDay - todayDay)
+            : Math.max(0, Math.ceil(diff / ONE_DAY_MS));
+        if (diff <= FOURTEEN_DAYS_MS || daysUntilClose <= 14) {
+          isClosingSoon = true;
+        }
       }
     }
   }
 
-  if (!isExpired && opensMs !== null) {
-    if (opensMs > nowMs) {
-      isOpensSoon = true;
-    } else if (input.is_rolling || deadlineMs === null || nowMs < deadlineMs) {
-      isOpenNow = true;
-    }
+  if (!isExpired && opensMs !== null && opensMs > nowMs) {
+    isOpensSoon = true;
+    const opensDay = getCalendarDayIndex(
+      new Date(opensMs),
+      input.deadline_timezone
+    );
+    daysUntilOpen =
+      todayDay !== null && opensDay !== null
+        ? Math.max(0, opensDay - todayDay)
+        : Math.max(1, Math.ceil((opensMs - nowMs) / ONE_DAY_MS));
+  } else if (!isExpired) {
+    isOpenNow = true;
   }
 
   if (input.published_at) {
     const pubMs = Date.parse(input.published_at);
-    if (!Number.isNaN(pubMs) && nowMs - pubMs >= 0 && nowMs - pubMs <= SEVEN_DAYS_MS) {
+    if (
+      !Number.isNaN(pubMs) &&
+      nowMs - pubMs >= 0 &&
+      nowMs - pubMs <= SEVEN_DAYS_MS
+    ) {
       isRecentlyAdded = true;
     }
   }
 
-  return { isExpired, isClosingSoon, isRecentlyAdded, isOpensSoon, isOpenNow };
+  return {
+    isExpired,
+    isClosingSoon,
+    isRecentlyAdded,
+    isOpensSoon,
+    isOpenNow,
+    isRolling,
+    daysUntilClose,
+    daysUntilOpen,
+  };
 }
 
 export function formatFundingText(item: {

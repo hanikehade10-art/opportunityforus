@@ -1,4 +1,6 @@
+import crypto from 'crypto';
 import { Request } from 'express';
+import sharp from 'sharp';
 import { verifyAuthenticatedAccount } from './authApi';
 import {
   createSupabaseAdminClient,
@@ -18,6 +20,108 @@ import {
 } from '../src/types/admin';
 import { OpportunityFormat, OpportunityStatus } from '../src/types/opportunity';
 import { expireOverdueOpportunitiesIfNeeded } from './opportunitiesApi';
+
+const OPPORTUNITY_IMAGES_BUCKET = 'opportunity-images';
+const MAX_UPLOAD_IMAGE_BYTES = 5 * 1024 * 1024;
+const TARGET_WEBP_MAX_BYTES = 80 * 1024;
+
+function getConfiguredSupabaseOrigin(): string | null {
+  const raw = (
+    process.env.SUPABASE_URL?.trim() ??
+    process.env.VITE_SUPABASE_URL?.trim() ??
+    ''
+  ).replace(/\/+$/, '');
+  if (!raw) return null;
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return null;
+  }
+}
+
+function isAllowedOpportunityImageUrl(raw: string): boolean {
+  const pattern =
+    /^https:\/\/[a-z0-9.-]+\/storage\/v1\/object\/public\/opportunity-images\/[a-zA-Z0-9._/-]+\.webp$/;
+  if (!pattern.test(raw)) return false;
+  const expectedOrigin = getConfiguredSupabaseOrigin();
+  if (!expectedOrigin) return true;
+  try {
+    return new URL(raw).origin === expectedOrigin;
+  } catch {
+    return false;
+  }
+}
+
+function extractOpportunityImageStoragePath(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl || !isAllowedOpportunityImageUrl(rawUrl)) return null;
+  const marker = `/storage/v1/object/public/${OPPORTUNITY_IMAGES_BUCKET}/`;
+  const idx = rawUrl.indexOf(marker);
+  if (idx === -1) return null;
+  const rel = rawUrl.slice(idx + marker.length).trim();
+  return rel || null;
+}
+
+function detectImageFormatFromMagicBytes(
+  buf: Buffer
+): 'jpeg' | 'png' | 'webp' | null {
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return 'jpeg';
+  }
+  if (
+    buf.length >= 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return 'png';
+  }
+  if (
+    buf.length >= 12 &&
+    buf.toString('ascii', 0, 4) === 'RIFF' &&
+    buf.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    return 'webp';
+  }
+  return null;
+}
+
+function parseOptionalIntInRange(
+  val: unknown,
+  min: number,
+  max: number
+): number | null {
+  if (val === null || val === undefined || val === '') return null;
+  const num = Number(val);
+  if (!Number.isInteger(num) || num < min || num > max) return null;
+  return num;
+}
+
+function isMissingImageColumnError(
+  error: { code?: string; message?: string; details?: string } | null
+): boolean {
+  return (
+    isMissingColumnError(error, 'image_url') ||
+    isMissingColumnError(error, 'image_alt') ||
+    isMissingColumnError(error, 'image_width') ||
+    isMissingColumnError(error, 'image_height')
+  );
+}
+
+function stripImageFields(
+  values: Record<string, unknown>
+): Record<string, unknown> {
+  const next = { ...values };
+  delete next.image_url;
+  delete next.image_alt;
+  delete next.image_width;
+  delete next.image_height;
+  return next;
+}
 
 export type ApiResult<T> =
   | { ok: true; status?: number; data: T }
@@ -370,11 +474,13 @@ export async function listAdminOpportunities(
     typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : '';
   const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
 
-  const selectColumns = (includeOpensAt: boolean) => `
+  const selectColumns = (includeOpensAt: boolean, includeImages: boolean) => `
       id, slug, title, summary, description, category_id, organisation_id,
       source_url, apply_url, eligibility_text, benefits_text, required_documents,
       who_can_apply, eligible_countries, is_worldwide, location_text, format,
-      funding_type, amount_min, amount_max, currency, ${includeOpensAt ? 'opens_at,' : ''} deadline_at,
+      funding_type, amount_min, amount_max, currency, ${includeOpensAt ? 'opens_at,' : ''}
+      ${includeImages ? 'image_url, image_alt, image_width, image_height,' : ''}
+      deadline_at,
       deadline_timezone, is_rolling, last_checked_at, published_at,
       created_at, updated_at, status, is_verified, verified_by, verified_at,
       verification_evidence, is_sample,
@@ -383,33 +489,30 @@ export async function listAdminOpportunities(
       opportunity_tags ( tag_id )
     `;
 
-  let query = client
-    .from('opportunities')
-    .select(selectColumns(true))
-    .order('updated_at', { ascending: false })
-    .limit(200);
-
-  if (statusFilter && VALID_STATUSES.has(statusFilter as OpportunityStatus)) {
-    query = query.eq('status', statusFilter);
-  }
-
-  let { data, error } = await query;
-  if (
-    error &&
-    (error.code === '42703' || error.code === 'PGRST204') &&
-    /opens_at/i.test(error.message ?? '')
-  ) {
-    let fallbackQuery = client
+  const runListQuery = (includeOpensAt: boolean, includeImages: boolean) => {
+    let qBuilder = client
       .from('opportunities')
-      .select(selectColumns(false))
+      .select(selectColumns(includeOpensAt, includeImages))
       .order('updated_at', { ascending: false })
       .limit(200);
     if (statusFilter && VALID_STATUSES.has(statusFilter as OpportunityStatus)) {
-      fallbackQuery = fallbackQuery.eq('status', statusFilter);
+      qBuilder = qBuilder.eq('status', statusFilter);
     }
-    const fallback = await fallbackQuery;
+    return qBuilder;
+  };
+
+  let { data, error } = await runListQuery(true, true);
+  if (error && (isMissingColumnError(error, 'opens_at') || isMissingImageColumnError(error))) {
+    const includeOpens = !isMissingColumnError(error, 'opens_at');
+    const includeImages = !isMissingImageColumnError(error);
+    const fallback = await runListQuery(includeOpens, includeImages);
     data = fallback.data;
     error = fallback.error;
+    if (error && (isMissingColumnError(error, 'opens_at') || isMissingImageColumnError(error))) {
+      const bareFallback = await runListQuery(false, false);
+      data = bareFallback.data;
+      error = bareFallback.error;
+    }
   }
 
   if (error) {
@@ -459,6 +562,10 @@ export async function listAdminOpportunities(
       is_rolling: Boolean(r.is_rolling),
       last_checked_at: r.last_checked_at ? String(r.last_checked_at) : null,
       published_at: r.published_at ? String(r.published_at) : null,
+      image_url: r.image_url ? String(r.image_url) : null,
+      image_alt: r.image_alt ? String(r.image_alt) : null,
+      image_width: r.image_width == null ? null : Number(r.image_width),
+      image_height: r.image_height == null ? null : Number(r.image_height),
       created_at: String(r.created_at),
       updated_at: String(r.updated_at),
       status: r.status as OpportunityStatus,
@@ -755,6 +862,39 @@ function validateOpportunityPayload(
   const wantsVerify =
     typeof body.is_verified === 'boolean' ? body.is_verified : undefined;
 
+  const rawImageUrl =
+    typeof body.image_url === 'string' && body.image_url.trim()
+      ? body.image_url.trim()
+      : null;
+  const rawImageAlt =
+    typeof body.image_alt === 'string' && body.image_alt.trim()
+      ? body.image_alt.trim().slice(0, 220)
+      : null;
+
+  if (rawImageUrl) {
+    if (!isAllowedOpportunityImageUrl(rawImageUrl)) {
+      return {
+        ok: false,
+        message:
+          'External image links are not allowed. Please upload the image directly in this form.',
+      };
+    }
+    if (!rawImageAlt || rawImageAlt.length < 3) {
+      return {
+        ok: false,
+        message:
+          'Please enter descriptive alt text (at least 3 characters) for the uploaded image.',
+      };
+    }
+  }
+
+  const imageWidth = rawImageUrl
+    ? parseOptionalIntInRange(body.image_width, 1, 800)
+    : null;
+  const imageHeight = rawImageUrl
+    ? parseOptionalIntInRange(body.image_height, 1, 2400)
+    : null;
+
   return {
     ok: true,
     values: {
@@ -785,6 +925,10 @@ function validateOpportunityPayload(
       deadline_timezone: !isRolling || opensAt ? deadlineTimezone : null,
       is_rolling: isRolling,
       last_checked_at: lastCheckedAt,
+      image_url: rawImageUrl,
+      image_alt: rawImageUrl ? rawImageAlt : null,
+      image_width: imageWidth,
+      image_height: imageHeight,
       status,
       is_sample: Boolean(body.is_sample),
     },
@@ -799,6 +943,162 @@ function validateOpportunityPayload(
       typeof body.verification_reference === 'string'
         ? body.verification_reference.trim()
         : '',
+  };
+}
+
+export async function uploadAdminListingImage(
+  req: Request
+): Promise<
+  ApiResult<{
+    url: string;
+    path: string;
+    width: number;
+    height: number;
+    sizeBytes: number;
+  }>
+> {
+  const check = await requireStaff(req);
+  if (!check.ok) return check;
+
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'IMAGE_REQUIRED',
+      message: 'Please select a JPG, PNG, or WebP image file to upload.',
+    };
+  }
+
+  if (req.body.length > MAX_UPLOAD_IMAGE_BYTES) {
+    return {
+      ok: false,
+      status: 413,
+      code: 'IMAGE_TOO_LARGE',
+      message: 'Please choose an image smaller than 5 MB.',
+    };
+  }
+
+  const detected = detectImageFormatFromMagicBytes(req.body);
+  if (!detected) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_IMAGE_TYPE',
+      message: 'Only JPG, PNG, or WebP image files are allowed.',
+    };
+  }
+
+  const supabaseOrigin = getConfiguredSupabaseOrigin();
+  const userClient = createSupabaseUserClient(check.staff.accessToken);
+  if (!supabaseOrigin || !userClient) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'Image upload service is temporarily unavailable.',
+    };
+  }
+
+  let outputBuffer: Buffer | null = null;
+  let finalWidth = 0;
+  let finalHeight = 0;
+
+  try {
+    const meta = await sharp(req.body, {
+      animated: false,
+      limitInputPixels: 25_000_000,
+    }).metadata();
+
+    if (
+      !meta.width ||
+      !meta.height ||
+      meta.width < 20 ||
+      meta.height < 20 ||
+      (meta.format !== 'jpeg' && meta.format !== 'png' && meta.format !== 'webp')
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'INVALID_IMAGE_TYPE',
+        message: 'Please upload a valid JPG, PNG, or WebP image (at least 20x20 px).',
+      };
+    }
+
+    const attempts: Array<{ width: number; quality: number }> = [
+      { width: 800, quality: 78 },
+      { width: 800, quality: 66 },
+      { width: 800, quality: 54 },
+      { width: 800, quality: 42 },
+      { width: 800, quality: 32 },
+      { width: 640, quality: 42 },
+      { width: 520, quality: 36 },
+    ];
+
+    for (const attempt of attempts) {
+      const candidate = await sharp(req.body, {
+        animated: false,
+        limitInputPixels: 25_000_000,
+      })
+        .rotate()
+        .resize({ width: attempt.width, withoutEnlargement: true })
+        .webp({ quality: attempt.quality, effort: 5 })
+        .toBuffer();
+
+      outputBuffer = candidate;
+      if (candidate.byteLength <= TARGET_WEBP_MAX_BYTES) {
+        break;
+      }
+    }
+
+    if (!outputBuffer) {
+      throw new Error('IMAGE_PROCESSING_FAILED');
+    }
+
+    const outMeta = await sharp(outputBuffer).metadata();
+    finalWidth = outMeta.width ?? 800;
+    finalHeight = outMeta.height ?? 600;
+  } catch {
+    return {
+      ok: false,
+      status: 400,
+      code: 'IMAGE_PROCESSING_FAILED',
+      message: 'We could not process that image. Please try another JPG, PNG, or WebP file.',
+    };
+  }
+
+  const objectPath = `listings/${crypto.randomUUID()}.webp`;
+  const { error: uploadError } = await userClient.storage
+    .from(OPPORTUNITY_IMAGES_BUCKET)
+    .upload(objectPath, outputBuffer, {
+      contentType: 'image/webp',
+      cacheControl: '31536000',
+      upsert: false,
+    });
+
+  if (uploadError) {
+    const msg = (uploadError.message ?? '').toLowerCase();
+    const missingBucket = msg.includes('not found') || msg.includes('bucket');
+    return {
+      ok: false,
+      status: missingBucket ? 409 : 403,
+      code: missingBucket ? 'MIGRATION_REQUIRED' : 'IMAGE_UPLOAD_DENIED',
+      message: missingBucket
+        ? 'Run migration 013_opportunity_images.sql in Supabase to create the opportunity-images bucket first.'
+        : 'Could not store this image. Check that your admin or moderator permissions and Storage policies are configured.',
+    };
+  }
+
+  const publicUrl = `${supabaseOrigin}/storage/v1/object/public/${OPPORTUNITY_IMAGES_BUCKET}/${objectPath}`;
+  return {
+    ok: true,
+    status: 201,
+    data: {
+      url: publicUrl,
+      path: objectPath,
+      width: finalWidth,
+      height: finalHeight,
+      sizeBytes: outputBuffer.byteLength,
+    },
   };
 }
 
@@ -854,11 +1154,29 @@ export async function createAdminOpportunity(
     };
   }
 
-  const { data: created, error } = await client
+  let { data: created, error } = await client
     .from('opportunities')
     .insert(values)
     .select('id, slug, status, is_verified')
     .single();
+
+  if (error && isMissingImageColumnError(error)) {
+    if (values.image_url) {
+      return {
+        ok: false,
+        status: 409,
+        code: 'MIGRATION_REQUIRED',
+        message: 'Run migration 013_opportunity_images.sql in Supabase before saving listing images.',
+      };
+    }
+    const retry = await client
+      .from('opportunities')
+      .insert(stripImageFields(values))
+      .select('id, slug, status, is_verified')
+      .single();
+    created = retry.data;
+    error = retry.error;
+  }
 
   if (error || !created) {
     const isDuplicateSlug = error?.code === '23505';
@@ -943,11 +1261,21 @@ export async function updateAdminOpportunity(
     };
   }
 
-  const { data: existing, error: fetchErr } = await client
+  let { data: existing, error: fetchErr } = await client
     .from('opportunities')
-    .select('id, status, published_at, is_verified, verified_by, verified_at, verification_evidence')
+    .select('id, status, published_at, image_url, is_verified, verified_by, verified_at, verification_evidence')
     .eq('id', id)
     .maybeSingle();
+
+  if (fetchErr && isMissingImageColumnError(fetchErr)) {
+    const retryExisting = await client
+      .from('opportunities')
+      .select('id, status, published_at, is_verified, verified_by, verified_at, verification_evidence')
+      .eq('id', id)
+      .maybeSingle();
+    existing = retryExisting.data as typeof existing;
+    fetchErr = retryExisting.error;
+  }
 
   if (fetchErr || !existing) {
     return { ok: false, status: 404, code: 'NOT_FOUND', message: 'Listing not found.' };
@@ -1030,12 +1358,31 @@ export async function updateAdminOpportunity(
     }
   }
 
-  const { data: updated, error: updateErr } = await client
+  let { data: updated, error: updateErr } = await client
     .from('opportunities')
     .update(values)
     .eq('id', id)
     .select('id, slug, status')
     .single();
+
+  if (updateErr && isMissingImageColumnError(updateErr)) {
+    if (values.image_url) {
+      return {
+        ok: false,
+        status: 409,
+        code: 'MIGRATION_REQUIRED',
+        message: 'Run migration 013_opportunity_images.sql in Supabase before saving listing images.',
+      };
+    }
+    const retryUpdate = await client
+      .from('opportunities')
+      .update(stripImageFields(values))
+      .eq('id', id)
+      .select('id, slug, status')
+      .single();
+    updated = retryUpdate.data;
+    updateErr = retryUpdate.error;
+  }
 
   if (updateErr || !updated) {
     const isDuplicateSlug = updateErr?.code === '23505';
@@ -1061,6 +1408,18 @@ export async function updateAdminOpportunity(
             ? 'Run migration 009_add_opens_at.sql in Supabase before saving an opening date.'
             : 'Could not update the listing. Please check all fields and try again.',
     };
+  }
+
+  // Clean up replaced/removed Storage image best-effort
+  const oldImgUrl =
+    'image_url' in existing && typeof existing.image_url === 'string'
+      ? existing.image_url
+      : null;
+  if (oldImgUrl && oldImgUrl !== values.image_url) {
+    const oldPath = extractOpportunityImageStoragePath(oldImgUrl);
+    if (oldPath) {
+      await client.storage.from(OPPORTUNITY_IMAGES_BUCKET).remove([oldPath]).catch(() => {});
+    }
   }
 
   // Replace tags cleanly

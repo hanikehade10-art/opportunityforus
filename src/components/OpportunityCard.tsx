@@ -1,17 +1,10 @@
+import { useState } from 'react';
+import { OpportunitySummary, formatShortDate } from '../types/opportunity';
 import {
-  ArrowRight,
-  Banknote,
-  Calendar,
-  Globe,
-  Laptop,
-} from 'lucide-react';
-import {
-  OpportunitySummary,
-  formatFormatLabel,
-  formatFundingText,
-  formatLocationOrCountries,
-  formatOpeningAndDeadlineSummary,
-} from '../types/opportunity';
+  CategoryIcon,
+  getCategoryFallbackTheme,
+  getCategoryIconName,
+} from './CategoryVisual';
 import { OpportunityBadges } from './OpportunityBadges';
 import { SaveButton } from './SaveButton';
 import { ShareOpportunityButton } from './ShareOpportunityButton';
@@ -20,6 +13,12 @@ interface OpportunityCardProps {
   opportunity: OpportunitySummary;
   onNavigate: (path: string) => void;
   nextPath?: string;
+  headingLevel?: 'h2' | 'h3';
+  footerNote?: string;
+  onSaveStatusChange?: (status: {
+    action: 'saved' | 'removed' | 'error';
+    message: string;
+  }) => void;
   className?: string;
 }
 
@@ -27,19 +26,99 @@ export function OpportunityCard({
   opportunity,
   onNavigate,
   nextPath,
+  headingLevel = 'h3',
+  footerNote,
+  onSaveStatusChange,
   className = '',
 }: OpportunityCardProps) {
   const href = `/opportunities/${opportunity.slug}`;
+  const [imgError, setImgError] = useState(false);
+
+  const hasImage = Boolean(opportunity.image_url) && !imgError;
+  const categorySlug = opportunity.category?.slug;
+  const iconName = getCategoryIconName(categorySlug);
+  const fallbackTheme = getCategoryFallbackTheme(categorySlug);
+  const HeadingTag = headingLevel;
 
   return (
     <article
-      className={`relative focus-within:z-20 flex flex-col justify-between rounded-[var(--radius-card)] border border-hairline bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(11,31,68,0.04)] hover:border-[#4B6CB7]/55 space-y-4 ${className}`}
+      className={`relative focus-within:z-20 flex items-start gap-3.5 sm:gap-4 rounded-[var(--radius-card)] border border-hairline bg-white p-3.5 sm:p-4 shadow-[0_1px_2px_rgba(11,31,68,0.04)] hover:border-[#4B6CB7]/55 ${className}`}
     >
-      <div className="space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-semibold text-[#4B6CB7] truncate">
-            {opportunity.category?.name ?? 'General'}
+      {/* Left Thumbnail (120x90 rounded) or Coloured Category Icon Block */}
+      <a
+        href={href}
+        onClick={(e) => {
+          e.preventDefault();
+          onNavigate(href);
+        }}
+        aria-label={
+          hasImage
+            ? opportunity.image_alt || opportunity.title
+            : `View ${opportunity.title}`
+        }
+        className="shrink-0 self-start rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FCA311]"
+      >
+        {hasImage ? (
+          <img
+            src={opportunity.image_url!}
+            alt={opportunity.image_alt || opportunity.title}
+            width={120}
+            height={90}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgError(true)}
+            className="block h-[84px] w-[112px] sm:h-[90px] sm:w-[120px] rounded-lg border border-hairline bg-surface-muted object-cover"
+          />
+        ) : (
+          <div
+            className={`flex h-[84px] w-[112px] sm:h-[90px] sm:w-[120px] items-center justify-center rounded-lg ${fallbackTheme.container}`}
+          >
+            <CategoryIcon
+              name={iconName}
+              className={`h-7 w-7 sm:h-8 sm:w-8 ${fallbackTheme.icon}`}
+            />
+          </div>
+        )}
+      </a>
+
+      {/* Right Content: Title (<= 3 lines), Organisation & Category, Posted Date, Badges, Actions */}
+      <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+        <HeadingTag className="font-display text-[15px] sm:text-base font-bold leading-snug text-[#0B1F44]">
+          <a
+            href={href}
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate(href);
+            }}
+            className="line-clamp-3 rounded-sm hover:text-[#4B6CB7] hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FCA311]"
+          >
+            {opportunity.title}
+          </a>
+        </HeadingTag>
+
+        <div className="space-y-0.5 text-xs text-ink-muted">
+          <p className="truncate font-medium">
+            {opportunity.organisation?.name ? (
+              <>
+                <span className="text-[#0B1F44]">
+                  {opportunity.organisation.name}
+                </span>
+                <span aria-hidden="true"> · </span>
+              </>
+            ) : null}
+            <span className="font-semibold text-[#4B6CB7]">
+              {opportunity.category?.name ?? 'General'}
+            </span>
           </p>
+          <p className="text-[11px] text-ink-muted">
+            {opportunity.published_at
+              ? `Posted ${formatShortDate(opportunity.published_at)}`
+              : 'Unpublished draft'}
+            {footerNote ? ` · ${footerNote}` : ''}
+          </p>
+        </div>
+
+        <div className="pt-0.5">
           <OpportunityBadges
             isSample={opportunity.is_sample}
             isVerified={opportunity.is_verified}
@@ -47,87 +126,16 @@ export function OpportunityCard({
           />
         </div>
 
-        <div className="space-y-1">
-          <h3 className="font-display text-lg font-bold leading-snug text-[#0B1F44]">
-            <a
-              href={href}
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate(href);
-              }}
-              className="hover:text-[#4B6CB7]"
-            >
-              {opportunity.title}
-            </a>
-          </h3>
-          {opportunity.organisation?.name && (
-            <p className="text-xs font-medium text-ink-muted">
-              {opportunity.organisation.name}
-            </p>
-          )}
-        </div>
-
-        <p className="text-sm leading-relaxed text-ink-muted line-clamp-3">
-          {opportunity.summary}
-        </p>
-
-        <dl className="grid gap-2.5 border-t border-hairline pt-3.5 text-xs text-ink-muted sm:grid-cols-2">
-          <div className="flex items-start gap-2">
-            <Globe className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4B6CB7]" aria-hidden="true" />
-            <div className="min-w-0">
-              <dt className="sr-only">Location or eligible countries</dt>
-              <dd className="truncate font-medium text-ink">{formatLocationOrCountries(opportunity)}</dd>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-2">
-            <Laptop className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4B6CB7]" aria-hidden="true" />
-            <div className="min-w-0">
-              <dt className="sr-only">Format</dt>
-              <dd className="truncate font-medium text-ink">{formatFormatLabel(opportunity.format)}</dd>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-2">
-            <Banknote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4B6CB7]" aria-hidden="true" />
-            <div className="min-w-0">
-              <dt className="sr-only">Funding or reward</dt>
-              <dd className="truncate font-medium text-ink">{formatFundingText(opportunity)}</dd>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-2">
-            <Calendar className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4B6CB7]" aria-hidden="true" />
-            <div className="min-w-0">
-              <dt className="sr-only">Application dates</dt>
-              <dd className="font-medium text-ink">{formatOpeningAndDeadlineSummary(opportunity)}</dd>
-            </div>
-          </div>
-        </dl>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-hairline/70">
-        <a
-          href={href}
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigate(href);
-          }}
-          className="group inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[#0B1F44] px-4 text-sm font-semibold text-white hover:bg-[#071633] whitespace-nowrap sm:flex-none"
-        >
-          <span>View details</span>
-          <ArrowRight
-            className="h-4 w-4 shrink-0 text-[#FCA311]"
-            aria-hidden="true"
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <SaveButton
+            opportunity={opportunity}
+            onNavigate={onNavigate}
+            nextPath={nextPath || href}
+            variant="card"
+            onStatusChange={onSaveStatusChange}
           />
-        </a>
-        <SaveButton
-          opportunity={opportunity}
-          onNavigate={onNavigate}
-          nextPath={nextPath || href}
-          variant="card"
-        />
-        <ShareOpportunityButton opportunity={opportunity} variant="card" />
+          <ShareOpportunityButton opportunity={opportunity} variant="card" />
+        </div>
       </div>
     </article>
   );

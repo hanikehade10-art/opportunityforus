@@ -39,6 +39,10 @@ export interface RawOpportunityRow {
   is_rolling: boolean;
   last_checked_at: string | null;
   published_at: string | null;
+  image_url?: string | null;
+  image_alt?: string | null;
+  image_width?: number | null;
+  image_height?: number | null;
   updated_at: string;
   status?: OpportunityStatus;
   is_verified: boolean;
@@ -86,6 +90,7 @@ export const SUMMARY_SELECT_BASE = `
   amount_min,
   amount_max,
   currency,
+  opens_at,
   deadline_at,
   deadline_timezone,
   is_rolling,
@@ -98,15 +103,19 @@ export const SUMMARY_SELECT_BASE = `
   opportunity_tags ( tags ( id, name, slug, tag_type ) )
 `;
 
-export const SUMMARY_SELECT = `opens_at, ${SUMMARY_SELECT_BASE}`;
+export const SUMMARY_IMAGE_COLS = `image_url, image_alt, image_width, image_height, `;
 
-export function isMissingOpensAtError(
+export const SUMMARY_SELECT = `${SUMMARY_IMAGE_COLS}${SUMMARY_SELECT_BASE}`;
+
+export function isMissingOptionalSchemaColumnError(
   err: { code?: string; message?: string } | null | undefined
 ): boolean {
   if (!err) return false;
   return (
     (err.code === '42703' || err.code === 'PGRST204') &&
-    /opens_at/i.test(err.message ?? '')
+    /(opens_at|image_url|image_alt|image_width|image_height)/i.test(
+      err.message ?? ''
+    )
   );
 }
 
@@ -130,6 +139,7 @@ const DETAIL_SELECT_BASE = `
   amount_min,
   amount_max,
   currency,
+  opens_at,
   deadline_at,
   deadline_timezone,
   is_rolling,
@@ -146,7 +156,7 @@ const DETAIL_SELECT_BASE = `
   opportunity_tags ( tags ( id, name, slug, tag_type ) )
 `;
 
-const DETAIL_SELECT = `opens_at, ${DETAIL_SELECT_BASE}`;
+const DETAIL_SELECT = `${SUMMARY_IMAGE_COLS}${DETAIL_SELECT_BASE}`;
 
 const AUTO_EXPIRY_SWEEP_INTERVAL_MS = 60_000;
 let lastExpirySweepAt = 0;
@@ -301,6 +311,10 @@ export function mapSummary(row: RawOpportunityRow): OpportunitySummary {
     deadline_timezone: row.deadline_timezone,
     is_rolling: row.is_rolling,
     published_at: row.published_at,
+    image_url: row.image_url ?? null,
+    image_alt: row.image_alt ?? null,
+    image_width: row.image_width ?? null,
+    image_height: row.image_height ?? null,
     status: row.status,
     is_verified: row.is_verified,
     is_sample: row.is_sample,
@@ -319,6 +333,7 @@ export function mapSummary(row: RawOpportunityRow): OpportunitySummary {
       status: row.status,
       opens_at: row.opens_at ?? null,
       deadline_at: row.deadline_at,
+      deadline_timezone: row.deadline_timezone,
       is_rolling: row.is_rolling,
       published_at: row.published_at,
     }),
@@ -536,6 +551,11 @@ export async function queryExploreOpportunities(
     ? ['published', 'expired']
     : ['published'];
 
+  const hasSearchQuery = (params.q ?? '').trim().length > 0;
+  const searchCols = hasSearchQuery
+    ? ', description, eligibility_text, who_can_apply'
+    : '';
+
   // Fetch active categories, tags, and opportunities via RLS-enforced anon client
   const [catsRes, tagsRes, oppsRes] = await Promise.all([
     anon
@@ -549,21 +569,17 @@ export async function queryExploreOpportunities(
       .order('name', { ascending: true }),
     anon
       .from('opportunities')
-      .select(
-        `${SUMMARY_SELECT}, description, eligibility_text, who_can_apply`
-      )
+      .select(`${SUMMARY_SELECT}${searchCols}`)
       .in('status', statusesToQuery)
       .order('published_at', { ascending: false }),
   ]);
 
   let oppsData: unknown = oppsRes.data;
   let oppsError = oppsRes.error;
-  if (isMissingOpensAtError(oppsError)) {
+  if (isMissingOptionalSchemaColumnError(oppsError)) {
     const fallback = await anon
       .from('opportunities')
-      .select(
-        `${SUMMARY_SELECT_BASE}, description, eligibility_text, who_can_apply`
-      )
+      .select(`${SUMMARY_SELECT_BASE}${searchCols}`)
       .in('status', statusesToQuery)
       .order('published_at', { ascending: false });
     oppsData = fallback.data;
@@ -653,7 +669,7 @@ export async function queryHomepageHighlights(): Promise<HighlightsResponse> {
 
   let oppsData: unknown = oppsRes.data;
   let oppsError = oppsRes.error;
-  if (isMissingOpensAtError(oppsError)) {
+  if (isMissingOptionalSchemaColumnError(oppsError)) {
     const fallback = await anon
       .from('opportunities')
       .select(SUMMARY_SELECT_BASE)
@@ -750,7 +766,7 @@ export async function queryOpportunityBySlug(
 
   let rawData: unknown = initial.data;
   let queryError = initial.error;
-  if (isMissingOpensAtError(queryError)) {
+  if (isMissingOptionalSchemaColumnError(queryError)) {
     const fallback = await anon
       .from('opportunities')
       .select(DETAIL_SELECT_BASE)
@@ -793,7 +809,7 @@ export async function queryPublishedSlugsForSitemap(): Promise<
 
   let rawData: unknown = initial.data;
   let queryError = initial.error;
-  if (isMissingOpensAtError(queryError)) {
+  if (isMissingOptionalSchemaColumnError(queryError)) {
     const fallback = await anon
       .from('opportunities')
       .select('slug, updated_at, is_rolling, deadline_at, status')

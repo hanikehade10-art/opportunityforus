@@ -1,5 +1,5 @@
-import { FormEvent, useState } from 'react';
-import { CheckCircle2, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
+import { ChangeEvent, FormEvent, useRef, useState } from 'react';
+import { CheckCircle2, ImagePlus, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
 import {
   AdminCategory,
   AdminOpportunityRow,
@@ -173,6 +173,23 @@ export function AdminListingForm({
     parsedEvidence.reference
   );
 
+  const [imageUrl, setImageUrl] = useState(initialItem?.image_url ?? '');
+  const [imageAlt, setImageAlt] = useState(initialItem?.image_alt ?? '');
+  const [imageWidth, setImageWidth] = useState<number | null>(
+    initialItem?.image_width ?? null
+  );
+  const [imageHeight, setImageHeight] = useState<number | null>(
+    initialItem?.image_height ?? null
+  );
+  const [imageUploading, setImageUploading] = useState(false);
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null);
+  const [imageMetaText, setImageMetaText] = useState<string | null>(
+    initialItem?.image_url && initialItem.image_width && initialItem.image_height
+      ? `${initialItem.image_width} × ${initialItem.image_height} px WebP`
+      : null
+  );
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
   const [moderationReason, setModerationReason] = useState('');
 
   // Quick inline new organisation creation
@@ -186,6 +203,89 @@ export function AdminListingForm({
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const handleImageFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImageUploadError(null);
+    const allowedMimes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    const lowerName = file.name.toLowerCase();
+    const inferredMime = allowedMimes.has(file.type)
+      ? file.type
+      : lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')
+        ? 'image/jpeg'
+        : lowerName.endsWith('.png')
+          ? 'image/png'
+          : lowerName.endsWith('.webp')
+            ? 'image/webp'
+            : null;
+
+    if (!inferredMime) {
+      setImageUploadError('Please choose a JPG, PNG, or WebP image file.');
+      if (imageInputRef.current) imageInputRef.current.value = '';
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setImageUploadError('Please choose an image smaller than 5 MB.');
+      if (imageInputRef.current) imageInputRef.current.value = '';
+      return;
+    }
+
+    setImageUploading(true);
+    try {
+      const res = await fetch('/api/admin/upload-image', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': inferredMime,
+        },
+        body: file,
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        url?: string;
+        width?: number;
+        height?: number;
+        sizeBytes?: number;
+        error?: string;
+      };
+      if (!res.ok || !json.url) {
+        setImageUploadError(
+          json.error || 'Could not upload and optimise this image.'
+        );
+        return;
+      }
+
+      setImageUrl(json.url);
+      setImageWidth(typeof json.width === 'number' ? json.width : null);
+      setImageHeight(typeof json.height === 'number' ? json.height : null);
+      const kb =
+        typeof json.sizeBytes === 'number'
+          ? ` · ${Math.max(1, Math.round(json.sizeBytes / 1024))} KB WebP`
+          : ' WebP';
+      setImageMetaText(
+        json.width && json.height
+          ? `${json.width} × ${json.height} px${kb}`
+          : `Optimised${kb}`
+      );
+    } catch {
+      setImageUploadError('Network error while uploading image. Please try again.');
+    } finally {
+      setImageUploading(false);
+      if (imageInputRef.current) imageInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setImageUrl('');
+    setImageAlt('');
+    setImageWidth(null);
+    setImageHeight(null);
+    setImageMetaText(null);
+    setImageUploadError(null);
+    if (imageInputRef.current) imageInputRef.current.value = '';
+  };
 
   const toggleTag = (tagId: string) => {
     setSelectedTagIds((prev) =>
@@ -259,6 +359,18 @@ export function AdminListingForm({
       return;
     }
 
+    if (imageUploading) {
+      setErrorMsg('Please wait for the image upload to finish before saving.');
+      return;
+    }
+
+    if (imageUrl.trim() && imageAlt.trim().length < 3) {
+      setErrorMsg(
+        'Please add descriptive alt text for the uploaded image (at least 3 characters).'
+      );
+      return;
+    }
+
     const payload: Record<string, unknown> = {
       title: title.trim(),
       slug: (slug || slugifyDraft(title)).trim(),
@@ -291,6 +403,10 @@ export function AdminListingForm({
           ? deadlineTimezone.trim()
           : null,
       last_checked_at: lastCheckedAt ? new Date(lastCheckedAt).toISOString() : null,
+      image_url: imageUrl.trim() || null,
+      image_alt: imageUrl.trim() ? imageAlt.trim() : null,
+      image_width: imageUrl.trim() ? imageWidth : null,
+      image_height: imageUrl.trim() ? imageHeight : null,
       status,
       is_sample: isSample,
       tag_ids: selectedTagIds,
@@ -418,6 +534,105 @@ export function AdminListingForm({
             onChange={setDescription}
           />
         </div>
+      </div>
+
+      {/* Optional Listing Image (Hosted only, optimised to WebP <= 80 KB) */}
+      <div className="space-y-4 border-t border-hairline pt-5">
+        <div className="space-y-1">
+          <h3 className="font-sans text-sm font-bold text-primary">
+            Listing image (optional)
+          </h3>
+          <p className="text-xs font-medium text-ink">
+            Only upload an image you have permission to use, such as the organisation&apos;s own logo or flyer.
+          </p>
+          <p className="text-xs text-ink-muted">
+            JPG, PNG, or WebP (max 5 MB). Stored in OpportunityForUs storage, automatically resized to 800 px wide, and optimised to WebP under 80 KB.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <label
+            htmlFor="admin-opp-image"
+            className={`inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2 text-sm font-semibold text-primary hover:border-primary/45 cursor-pointer ${
+              imageUploading ? 'opacity-60 pointer-events-none' : ''
+            }`}
+          >
+            <ImagePlus className="h-4 w-4 text-[#4B6CB7]" aria-hidden="true" />
+            <span>
+              {imageUploading
+                ? 'Optimising & uploading...'
+                : imageUrl
+                  ? 'Replace image'
+                  : 'Upload JPG, PNG, or WebP'}
+            </span>
+          </label>
+          <input
+            ref={imageInputRef}
+            id="admin-opp-image"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={imageUploading}
+            onChange={(e) => void handleImageFileChange(e)}
+            className="sr-only"
+          />
+
+          {imageUrl && (
+            <button
+              type="button"
+              disabled={imageUploading}
+              onClick={handleRemoveImage}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-900 hover:bg-red-100 cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Remove image</span>
+            </button>
+          )}
+        </div>
+
+        {imageUploadError && (
+          <p
+            role="alert"
+            className="rounded-[var(--radius-control)] border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-900"
+          >
+            {imageUploadError}
+          </p>
+        )}
+
+        {imageUrl && (
+          <div className="flex flex-col gap-4 rounded-[var(--radius-control)] border border-hairline bg-surface-white p-4 sm:flex-row sm:items-start">
+            <img
+              src={imageUrl}
+              alt={imageAlt.trim() || 'Uploaded listing preview'}
+              width={120}
+              height={90}
+              className="h-[90px] w-[120px] shrink-0 rounded-lg border border-hairline object-cover bg-canvas"
+            />
+            <div className="min-w-0 flex-1 space-y-2">
+              {imageMetaText && (
+                <p className="text-xs font-semibold text-[#4B6CB7]">
+                  {imageMetaText}
+                </p>
+              )}
+              <div className="space-y-1">
+                <label
+                  htmlFor="admin-opp-image-alt"
+                  className="block text-xs font-semibold text-primary"
+                >
+                  Image alt text *
+                </label>
+                <input
+                  id="admin-opp-image-alt"
+                  required={Boolean(imageUrl)}
+                  maxLength={220}
+                  value={imageAlt}
+                  onChange={(e) => setImageAlt(e.target.value)}
+                  placeholder="Describe the logo or flyer clearly for screen readers"
+                  className="min-h-11 w-full rounded-[var(--radius-control)] border border-hairline bg-canvas px-3 py-2 text-sm text-ink"
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Category & Organisation */}

@@ -93,6 +93,10 @@ export interface AdminOpportunityRow {
   is_rolling: boolean;
   last_checked_at: string | null;
   published_at: string | null;
+  image_url: string | null;
+  image_alt: string | null;
+  image_width: number | null;
+  image_height: number | null;
   created_at: string;
   updated_at: string;
   status: OpportunityStatus;

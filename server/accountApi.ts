@@ -9,7 +9,7 @@ import {
   RawOpportunityRow,
   SUMMARY_SELECT,
   SUMMARY_SELECT_BASE,
-  isMissingOpensAtError,
+  isMissingOptionalSchemaColumnError,
   mapSummary,
 } from './opportunitiesApi';
 
@@ -128,7 +128,7 @@ export async function exportMyAccountData(
     .eq('user_id', auth.data.user.id)
     .order('saved_at', { ascending: false });
 
-  if (savedErr && isMissingOpensAtError(savedErr)) {
+  if (savedErr && isMissingOptionalSchemaColumnError(savedErr)) {
     const fallback = await userClient
       .from('saved_opportunities')
       .select(selectBase)

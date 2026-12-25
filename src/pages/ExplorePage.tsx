@@ -1,10 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Filter,
-  RotateCcw,
-} from 'lucide-react';
+import { Filter, RotateCcw } from 'lucide-react';
 import { ExploreResponse } from '../types/opportunity';
 import { OpportunityCard } from '../components/OpportunityCard';
 import { OpportunitySearchBar } from '../components/OpportunitySearchBar';
@@ -82,6 +77,8 @@ export function ExplorePage({
   const [data, setData] = useState<ExploreResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const cacheRef = useRef<Map<string, ExploreResponse>>(new Map());
@@ -90,6 +87,13 @@ export function ExplorePage({
 
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
+
+  const baseParams = new URLSearchParams(queryString);
+  baseParams.delete('page');
+  baseParams.set('pageSize', '6');
+  const filterKey = baseParams.toString();
+  const activeFilterKeyRef = useRef(filterKey);
+  activeFilterKeyRef.current = filterKey;
 
   useEffect(() => {
     setSearchDraft(filters.q);
@@ -124,12 +128,13 @@ export function ExplorePage({
   }, [locationDraft, onReplaceRoute]);
 
   useEffect(() => {
-    const apiParams = new URLSearchParams(queryString);
-    if (!apiParams.has('pageSize')) {
-      apiParams.set('pageSize', '6');
-    }
+    const apiParams = new URLSearchParams(filterKey);
+    apiParams.set('page', '1');
     const cacheKey = apiParams.toString();
     const cached = cacheRef.current.get(cacheKey);
+
+    setLoadingMore(false);
+    setLoadMoreError(null);
 
     if (cached) {
       setData(cached);
@@ -182,13 +187,51 @@ export function ExplorePage({
     return () => {
       controller.abort();
     };
-  }, [queryString]);
+  }, [filterKey]);
+
+  const handleLoadMore = async () => {
+    if (!data || loadingMore || updating) return;
+    const nextPage = data.page + 1;
+    const requestFilterKey = filterKey;
+    const apiParams = new URLSearchParams(requestFilterKey);
+    apiParams.set('page', String(nextPage));
+
+    setLoadingMore(true);
+    setLoadMoreError(null);
+
+    try {
+      const res = await fetch(`/api/opportunities?${apiParams.toString()}`);
+      if (!res.ok) {
+        throw new Error('Failed to load more');
+      }
+      const json = (await res.json()) as ExploreResponse;
+      if (activeFilterKeyRef.current !== requestFilterKey) return;
+
+      setData((prev) => {
+        if (!prev) return json;
+        const seen = new Set(prev.items.map((item) => item.id));
+        const appended = json.items.filter((item) => !seen.has(item.id));
+        return {
+          ...json,
+          items: [...prev.items, ...appended],
+        };
+      });
+    } catch {
+      if (activeFilterKeyRef.current === requestFilterKey) {
+        setLoadMoreError('Could not load more listings. Please try again.');
+      }
+    } finally {
+      if (activeFilterKeyRef.current === requestFilterKey) {
+        setLoadingMore(false);
+      }
+    }
+  };
 
   const applyFilterPatch = (patch: Partial<FilterState>) => {
     const next: FilterState = {
       ...filters,
       ...patch,
-      page: patch.page ?? 1,
+      page: 1,
     };
     onReplaceRoute(buildExploreUrl(next));
   };
@@ -575,8 +618,7 @@ export function ExplorePage({
                 <p className="tabular-nums">
                   Showing{' '}
                   <strong className="font-semibold text-primary">
-                    {(data.page - 1) * data.pageSize + 1}–
-                    {Math.min(data.page * data.pageSize, data.total)}
+                    1–{data.items.length}
                   </strong>{' '}
                   of{' '}
                   <strong className="font-semibold text-primary">
@@ -586,82 +628,45 @@ export function ExplorePage({
                     ? 'expired opportunities'
                     : 'active opportunities'}
                 </p>
-                <p className="text-xs tabular-nums">
-                  {updating ? 'Updating...' : `Page ${data.page} of ${data.totalPages}`}
-                </p>
+                {updating && (
+                  <p className="text-xs tabular-nums">Updating...</p>
+                )}
               </div>
 
               <div
-                className={`space-y-4 ${
+                className={`space-y-3 ${
                   updating ? 'opacity-65' : 'opacity-100'
                 }`}
               >
-                {data.items.map((item, idx) => (
+                {data.items.map((item) => (
                   <OpportunityCard
                     key={item.id}
                     opportunity={item}
                     onNavigate={onNavigate}
-                    className={
-                      idx === 1
-                        ? ''
-                        : idx === 2
-                          ? ''
-                          : idx >= 3
-                            ? ''
-                            : ''
-                    }
+                    headingLevel="h2"
                   />
                 ))}
               </div>
 
-              {/* Pagination */}
-              {data.totalPages > 1 && (
-                <nav
-                  aria-label="Pagination"
-                  className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4"
-                >
+              {/* Load more */}
+              {data.items.length < data.total && (
+                <div className="flex flex-col items-center gap-2 border-t border-hairline pt-5">
+                  {loadMoreError && (
+                    <p role="alert" className="text-xs font-medium text-red-800">
+                      {loadMoreError}
+                    </p>
+                  )}
                   <button
                     type="button"
-                    disabled={data.page <= 1}
-                    onClick={() => applyFilterPatch({ page: data.page - 1 })}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-card px-4 py-2 text-sm font-semibold text-primary disabled:opacity-45 hover:bg-surface-white cursor-pointer disabled:cursor-not-allowed"
+                    disabled={loadingMore || updating}
+                    onClick={() => void handleLoadMore()}
+                    className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-hairline bg-white px-6 py-2.5 text-sm font-semibold text-[#0B1F44] hover:border-[#4B6CB7] hover:bg-canvas disabled:opacity-55 cursor-pointer disabled:cursor-not-allowed"
                   >
-                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                    <span>Previous</span>
+                    {loadingMore
+                      ? 'Loading more...'
+                      : `Load more (${data.total - data.items.length} remaining)`}
                   </button>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {Array.from({ length: data.totalPages }, (_, i) => i + 1).map(
-                      (pageNum) => (
-                        <button
-                          key={pageNum}
-                          type="button"
-                          onClick={() => applyFilterPatch({ page: pageNum })}
-                          aria-current={
-                            pageNum === data.page ? 'page' : undefined
-                          }
-                          className={`inline-flex min-h-10 min-w-10 items-center justify-center rounded-[var(--radius-control)] border px-3 text-sm font-semibold tabular-nums cursor-pointer ${
-                            pageNum === data.page
-                              ? 'border-primary bg-primary text-surface-white'
-                              : 'border-hairline bg-card text-primary hover:bg-surface-white'
-                          }`}
-                        >
-                          {pageNum}
-                        </button>
-                      )
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={data.page >= data.totalPages}
-                    onClick={() => applyFilterPatch({ page: data.page + 1 })}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-card px-4 py-2 text-sm font-semibold text-primary disabled:opacity-45 hover:bg-surface-white cursor-pointer disabled:cursor-not-allowed"
-                  >
-                    <span>Next</span>
-                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </nav>
+                </div>
               )}
             </>
           )}

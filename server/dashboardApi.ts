@@ -10,7 +10,7 @@ import {
   SUMMARY_SELECT_BASE,
   buildActiveDeadlineOrFilter,
   expireOverdueOpportunitiesIfNeeded,
-  isMissingOpensAtError,
+  isMissingOptionalSchemaColumnError,
   isRowDeadlineExpired,
   mapSummary,
 } from './opportunitiesApi';
@@ -188,11 +188,21 @@ async function fetchSavedRowsForUser(
     return { items: [], error: true };
   }
 
-  const { data, error } = await userClient
+  let { data, error } = await userClient
     .from('saved_opportunities')
     .select(`saved_at, opportunities ( ${SUMMARY_SELECT} )`)
     .eq('user_id', userId)
     .order('saved_at', { ascending: false });
+
+  if (error && isMissingOptionalSchemaColumnError(error)) {
+    const fallback = await userClient
+      .from('saved_opportunities')
+      .select(`saved_at, opportunities ( ${SUMMARY_SELECT_BASE} )`)
+      .eq('user_id', userId)
+      .order('saved_at', { ascending: false });
+    data = fallback.data as unknown as typeof data;
+    error = fallback.error;
+  }
 
   if (error || !data) {
     return { items: [], error: true };
@@ -276,12 +286,23 @@ export async function saveOpportunity(
   await expireOverdueOpportunitiesIfNeeded();
 
   // Confirm opportunity is published and not expired before inserting
-  const { data: oppRow, error: oppErr } = await userClient
+  let { data: oppRow, error: oppErr } = await userClient
     .from('opportunities')
     .select(SUMMARY_SELECT)
     .eq('id', opportunityId)
     .eq('status', 'published')
     .maybeSingle();
+
+  if (oppErr && isMissingOptionalSchemaColumnError(oppErr)) {
+    const fallback = await userClient
+      .from('opportunities')
+      .select(SUMMARY_SELECT_BASE)
+      .eq('id', opportunityId)
+      .eq('status', 'published')
+      .maybeSingle();
+    oppRow = fallback.data as unknown as typeof oppRow;
+    oppErr = fallback.error;
+  }
 
   if (oppErr || !oppRow) {
     return {
@@ -522,7 +543,7 @@ export async function getDashboardSummary(
       .order('published_at', { ascending: false })
       .limit(120);
 
-    if (withOpens.error && isMissingOpensAtError(withOpens.error)) {
+    if (withOpens.error && isMissingOptionalSchemaColumnError(withOpens.error)) {
       return anon
         .from('opportunities')
         .select(`${SUMMARY_SELECT_BASE}, who_can_apply`)
@@ -545,7 +566,7 @@ export async function getDashboardSummary(
       .or(activeFilter)
       .in('slug', recentSlugs);
 
-    if (withOpens.error && isMissingOpensAtError(withOpens.error)) {
+    if (withOpens.error && isMissingOptionalSchemaColumnError(withOpens.error)) {
       return anon
         .from('opportunities')
         .select(SUMMARY_SELECT_BASE)

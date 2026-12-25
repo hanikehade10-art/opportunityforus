@@ -151,7 +151,7 @@ export function ShareOpportunityButton({
   const buttonClasses =
     variant === 'detail'
       ? 'inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-4 py-2.5 text-sm font-semibold text-primary hover:border-primary/40 cursor-pointer'
-      : 'inline-flex h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3.5 text-sm font-semibold text-primary hover:border-primary/40 cursor-pointer';
+      : 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-hairline bg-surface-white px-3 py-2 text-xs sm:text-sm font-semibold text-primary hover:border-primary/40 whitespace-nowrap cursor-pointer';
 
   return (
     <div ref={containerRef} className={`relative inline-block ${className}`}>

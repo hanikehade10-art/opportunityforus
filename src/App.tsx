@@ -7,21 +7,15 @@ import { FormEvent, Suspense, lazy, useCallback, useEffect, useRef, useState } f
 import {
   AlertCircle,
   ArrowRight,
-  Banknote,
   BookOpen,
   Briefcase,
   Building2,
   CheckCircle2,
-  Compass,
-  GraduationCap,
-  HeartHandshake,
-  Lightbulb,
   Palette,
   Rocket,
   Search,
   ShieldCheck,
   Sprout,
-  Trophy,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -33,6 +27,7 @@ import {
 } from './data/homepageContent';
 import { Header, ModalIntent } from './components/Header';
 import { Footer } from './components/Footer';
+import { CategoryIcon } from './components/CategoryVisual';
 import { OpportunityCard } from './components/OpportunityCard';
 import { BackButton } from './components/BackButton';
 import { OpportunityCardSkeleton } from './components/Skeletons';
@@ -137,45 +132,12 @@ function RouteLoadingSkeleton() {
       <span className="sr-only">Loading page...</span>
       <div className="ofu-skeleton h-8 w-56" />
       <div className="ofu-skeleton h-4 w-80 max-w-full" />
-      <div className="grid gap-6 md:grid-cols-3 pt-2">
-        <OpportunityCardSkeleton />
+      <div className="grid gap-4 lg:grid-cols-2 pt-2">
         <OpportunityCardSkeleton />
         <OpportunityCardSkeleton />
       </div>
     </div>
   );
-}
-
-function CategoryIcon({ name }: { name: CategoryItem['iconName'] }) {
-  const props = { className: 'h-5 w-5 text-current shrink-0', 'aria-hidden': true as const };
-  switch (name) {
-    case 'GraduationCap':
-      return <GraduationCap {...props} />;
-    case 'Banknote':
-      return <Banknote {...props} />;
-    case 'Briefcase':
-      return <Briefcase {...props} />;
-    case 'BookOpen':
-      return <BookOpen {...props} />;
-    case 'Trophy':
-      return <Trophy {...props} />;
-    case 'Building2':
-      return <Building2 {...props} />;
-    case 'Rocket':
-      return <Rocket {...props} />;
-    case 'Wrench':
-      return <Wrench {...props} />;
-    case 'Sprout':
-      return <Sprout {...props} />;
-    case 'Palette':
-      return <Palette {...props} />;
-    case 'HeartHandshake':
-      return <HeartHandshake {...props} />;
-    case 'Compass':
-      return <Compass {...props} />;
-    case 'Lightbulb':
-      return <Lightbulb {...props} />;
-  }
 }
 
 const AUDIENCE_ACCENTS: Record<
@@ -959,10 +921,9 @@ export default function App() {
                   <div
                     role="status"
                     aria-label="Loading featured and latest opportunities"
-                    className="grid gap-6 md:grid-cols-3"
+                    className="grid gap-3.5 lg:grid-cols-2"
                   >
                     <span className="sr-only">Loading featured and latest opportunities...</span>
-                    <OpportunityCardSkeleton />
                     <OpportunityCardSkeleton />
                     <OpportunityCardSkeleton />
                   </div>
@@ -989,19 +950,18 @@ export default function App() {
                     Published opportunities will appear here soon.
                   </div>
                 ) : (
-                  <div className="space-y-12">
+                  <div className="space-y-10">
                     {highlights.featured.length > 0 && (
-                      <div className="space-y-5">
+                      <div className="space-y-4">
                         <h3 className="font-display text-xl font-bold text-[#0B1F44]">
                           Featured opportunities
                         </h3>
-                        <div className="grid gap-6 md:grid-cols-3">
+                        <div className="grid gap-3.5 lg:grid-cols-2">
                           {highlights.featured.map((item) => (
                             <OpportunityCard
                               key={item.id}
                               opportunity={item}
                               onNavigate={navigate}
-                              className="h-full"
                             />
                           ))}
                         </div>
@@ -1009,17 +969,16 @@ export default function App() {
                     )}
 
                     {highlights.latest.length > 0 && (
-                      <div className="space-y-5">
+                      <div className="space-y-4">
                         <h3 className="font-display text-xl font-bold text-[#0B1F44]">
                           Recently added
                         </h3>
-                        <div className="grid gap-6 md:grid-cols-3">
+                        <div className="grid gap-3.5 lg:grid-cols-2">
                           {highlights.latest.map((item) => (
                             <OpportunityCard
                               key={item.id}
                               opportunity={item}
                               onNavigate={navigate}
-                              className="h-full"
                             />
                           ))}
                         </div>

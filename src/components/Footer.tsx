@@ -6,6 +6,14 @@ interface FooterProps {
   onOpenIntent: (intent: ModalIntent) => void;
 }
 
+const MARQUEE_ITEMS = [
+  'Opportunities without limits',
+  'Open to everyone — no degree or CV required to browse',
+  'Scholarships, grants, fellowships, jobs, training & competitions',
+  'Real deadlines and direct links to official publishers',
+  'Built in Nigeria · Open globally',
+];
+
 export function Footer({ onNavigate }: FooterProps) {
   const handleLink = (
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -16,7 +24,36 @@ export function Footer({ onNavigate }: FooterProps) {
   };
 
   return (
-    <footer className="surface-primary bg-[#0B1F44] text-white border-t border-white/10">
+    <>
+      <div
+        role="region"
+        aria-label="Platform highlights"
+        className="ofu-marquee w-full overflow-hidden border-t border-white/10 bg-[#081736] py-2 text-xs text-slate-300"
+      >
+        <p className="sr-only">{MARQUEE_ITEMS.join(' · ')}</p>
+        <div
+          aria-hidden="true"
+          className="ofu-marquee-track [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]"
+        >
+          {[0, 1].map((copyIdx) => (
+            <div
+              key={copyIdx}
+              className="flex shrink-0 items-center whitespace-nowrap"
+            >
+              {MARQUEE_ITEMS.map((item, idx) => (
+                <span key={`${copyIdx}-${idx}`} className="inline-flex items-center">
+                  <span className="px-4 font-medium tracking-wide">{item}</span>
+                  <span className="text-[#FCA311]/75" aria-hidden="true">
+                    ·
+                  </span>
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <footer className="surface-primary bg-[#0B1F44] text-white border-t border-white/10">
       <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-12">
           {/* Brand Identity */}
@@ -154,5 +191,6 @@ export function Footer({ onNavigate }: FooterProps) {
         </div>
       </div>
     </footer>
+    </>
   );
 }
