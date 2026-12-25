@@ -25,6 +25,7 @@ export function SignupPage({
   const [showPassword, setShowPassword] = useState(false);
   const [country, setCountry] = useState('Nigeria');
   const [interest, setInterest] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -36,9 +37,17 @@ export function SignupPage({
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setSubmitting(true);
     setErrorMsg(null);
     setIsDuplicate(false);
+
+    if (!acceptedTerms) {
+      setErrorMsg(
+        'Please tick the box to agree to the Terms of Use and Privacy Policy before creating an account.'
+      );
+      return;
+    }
+
+    setSubmitting(true);
 
     const res = await signUp({
       fullName,
@@ -46,6 +55,7 @@ export function SignupPage({
       password,
       country,
       interest,
+      acceptedTerms,
     });
 
     setSubmitting(false);
@@ -126,6 +136,7 @@ export function SignupPage({
           <SocialAuthButtons
             nextPath="/dashboard"
             disabled={submitting}
+            showConsentNotice
             onError={(msg) => {
               setIsDuplicate(false);
               setErrorMsg(msg);
@@ -296,10 +307,50 @@ export function SignupPage({
               </div>
             )}
 
+            <div className="pt-1">
+              <label
+                htmlFor="signup-consent"
+                className="flex min-h-12 items-start gap-3 rounded-[var(--radius-control)] border border-hairline bg-canvas px-3.5 py-3 text-sm leading-snug text-ink cursor-pointer transition-colors hover:border-primary/40 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#0B1F44]"
+              >
+                <input
+                  id="signup-consent"
+                  name="acceptedTerms"
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  required
+                  aria-required="true"
+                  className="mt-0.5 h-5 w-5 shrink-0 rounded border-hairline accent-[#0B1F44] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1F44]"
+                />
+                <span>
+                  I agree to the{' '}
+                  <a
+                    href="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="font-semibold text-primary underline underline-offset-4 hover:text-[#4B6CB7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1F44] rounded-xs"
+                  >
+                    Terms of Use
+                  </a>{' '}
+                  and{' '}
+                  <a
+                    href="/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="font-semibold text-primary underline underline-offset-4 hover:text-[#4B6CB7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1F44] rounded-xs"
+                  >
+                    Privacy Policy
+                  </a>
+                </span>
+              </label>
+            </div>
+
             <button
               type="submit"
-              disabled={submitting || !authAvailable}
-              className="ofu-btn-interactive inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-[#FCA311] px-5 py-2.5 text-sm font-bold text-[#0B1F44] transition-colors duration-150 hover:bg-[#E5920A] disabled:opacity-50 cursor-pointer"
+              disabled={submitting || !authAvailable || !acceptedTerms}
+              className="ofu-btn-interactive inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] bg-[#FCA311] px-5 py-2.5 text-sm font-bold text-[#0B1F44] transition-colors duration-150 hover:bg-[#E5920A] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {submitting ? 'Creating account...' : 'Create Account'}
             </button>

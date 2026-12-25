@@ -7,9 +7,12 @@ import {
 import {
   RawOpportunityRow,
   SUMMARY_SELECT,
+  SUMMARY_SELECT_BASE,
+  isMissingOpensAtError,
   mapSummary,
 } from './opportunitiesApi';
 import {
+  CategoryRecord,
   DashboardResponse,
   OpportunitySummary,
   SavedOpportunityItem,
@@ -368,6 +371,101 @@ export async function removeSavedOpportunity(
   };
 }
 
+const COUNTRY_TO_ISO: Record<string, string> = {
+  nigeria: 'ng',
+  ghana: 'gh',
+  kenya: 'ke',
+  'south africa': 'za',
+  rwanda: 'rw',
+  senegal: 'sn',
+  uganda: 'ug',
+  tanzania: 'tz',
+  ethiopia: 'et',
+  egypt: 'eg',
+  cameroon: 'cm',
+  'united kingdom': 'gb',
+  'united states': 'us',
+  canada: 'ca',
+  india: 'in',
+};
+
+function tokenizeTerms(values: string[]): string[] {
+  const stopWords = new Set(['and', 'for', 'the', 'with', 'open', 'other']);
+  const tokens = new Set<string>();
+  for (const raw of values) {
+    const clean = raw.trim().toLowerCase();
+    if (!clean) continue;
+    tokens.add(clean);
+    for (const part of clean.split(/[^a-z0-9]+/i)) {
+      if (part.length >= 3 && !stopWords.has(part)) {
+        tokens.add(part);
+      }
+    }
+  }
+  return Array.from(tokens);
+}
+
+function scoreProfileMatch(
+  summary: OpportunitySummary,
+  whoCanApply: string,
+  profile: {
+    interests: string[];
+    skills: string[];
+    professions: string[];
+    country: string | null;
+  }
+): number {
+  const interestTokens = tokenizeTerms(profile.interests);
+  const skillTokens = tokenizeTerms(profile.skills);
+  const professionTokens = tokenizeTerms(profile.professions);
+  const countryClean = profile.country?.trim().toLowerCase() ?? '';
+  const countryIso = countryClean ? COUNTRY_TO_ISO[countryClean] ?? '' : '';
+
+  const categoryText = `${summary.category?.name ?? ''} ${summary.category?.slug ?? ''}`.toLowerCase();
+  const tagText = summary.tags.map((t) => `${t.name} ${t.slug}`).join(' ').toLowerCase();
+  const bodyText = `${summary.title} ${summary.summary} ${whoCanApply}`.toLowerCase();
+  const fullText = `${categoryText} ${tagText} ${bodyText}`;
+
+  let score = 0;
+
+  for (const term of interestTokens) {
+    if (categoryText.includes(term) || tagText.includes(term)) {
+      score += 4;
+    } else if (bodyText.includes(term)) {
+      score += 2;
+    }
+  }
+
+  for (const term of skillTokens) {
+    if (fullText.includes(term)) {
+      score += 3;
+    }
+  }
+
+  for (const term of professionTokens) {
+    if (fullText.includes(term)) {
+      score += 3;
+    }
+  }
+
+  if (countryClean) {
+    const locLower = summary.location_text.toLowerCase();
+    const eligibleLower = summary.eligible_countries.map((c) => c.toLowerCase());
+    const exactCountryMatch =
+      locLower.includes(countryClean) ||
+      eligibleLower.includes(countryClean) ||
+      (countryIso !== '' && eligibleLower.includes(countryIso));
+
+    if (exactCountryMatch) {
+      score += 2;
+    } else if (summary.is_worldwide) {
+      score += 1;
+    }
+  }
+
+  return score;
+}
+
 export async function getDashboardSummary(
   req: Request,
   recentSlugsRaw: string
@@ -396,24 +494,57 @@ export async function getDashboardSummary(
     )
   ).slice(0, 6);
 
-  const [savedRes, latestRes, recentRes] = await Promise.all([
-    fetchSavedRowsForUser(auth.accessToken, auth.data.user.id),
-    anon
+  const fetchPublished = async () => {
+    const withOpens = await anon
+      .from('opportunities')
+      .select(`${SUMMARY_SELECT}, who_can_apply`)
+      .eq('status', 'published')
+      .order('published_at', { ascending: false })
+      .limit(120);
+
+    if (withOpens.error && isMissingOpensAtError(withOpens.error)) {
+      return anon
+        .from('opportunities')
+        .select(`${SUMMARY_SELECT_BASE}, who_can_apply`)
+        .eq('status', 'published')
+        .order('published_at', { ascending: false })
+        .limit(120);
+    }
+    return withOpens;
+  };
+
+  const fetchRecent = async () => {
+    if (recentSlugs.length === 0) {
+      return { data: [], error: null };
+    }
+    const withOpens = await anon
       .from('opportunities')
       .select(SUMMARY_SELECT)
       .eq('status', 'published')
-      .order('published_at', { ascending: false })
-      .limit(3),
-    recentSlugs.length > 0
-      ? anon
-          .from('opportunities')
-          .select(SUMMARY_SELECT)
-          .eq('status', 'published')
-          .in('slug', recentSlugs)
-      : Promise.resolve({ data: [], error: null }),
+      .in('slug', recentSlugs);
+
+    if (withOpens.error && isMissingOpensAtError(withOpens.error)) {
+      return anon
+        .from('opportunities')
+        .select(SUMMARY_SELECT_BASE)
+        .eq('status', 'published')
+        .in('slug', recentSlugs);
+    }
+    return withOpens;
+  };
+
+  const [savedRes, publishedRes, categoriesRes, recentRes] = await Promise.all([
+    fetchSavedRowsForUser(auth.accessToken, auth.data.user.id),
+    fetchPublished(),
+    anon
+      .from('categories')
+      .select('id, name, slug, description, sort_order')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true }),
+    fetchRecent(),
   ]);
 
-  if (savedRes.error || latestRes.error) {
+  if (savedRes.error || publishedRes.error) {
     return {
       ok: false,
       status: 503,
@@ -421,6 +552,56 @@ export async function getDashboardSummary(
       message: 'Unable to load your dashboard right now. Please try again.',
     };
   }
+
+  const rawPublished = (publishedRes.data ?? []) as unknown as Array<
+    RawOpportunityRow & { who_can_apply?: string }
+  >;
+
+  const mappedPublished = rawPublished.map((row) => ({
+    summary: mapSummary(row),
+    whoCanApply: row.who_can_apply ?? '',
+  }));
+
+  const activeItems = mappedPublished.filter(
+    ({ summary }) => !summary.labels.isExpired
+  );
+
+  // Closing soon (deadline within 14 days, nearest first)
+  const closingSoon = activeItems
+    .filter(({ summary }) => summary.labels.isClosingSoon)
+    .map(({ summary }) => summary)
+    .sort((a, b) => {
+      const aMs = a.deadline_at ? Date.parse(a.deadline_at) : Number.MAX_SAFE_INTEGER;
+      const bMs = b.deadline_at ? Date.parse(b.deadline_at) : Number.MAX_SAFE_INTEGER;
+      return aMs - bMs;
+    })
+    .slice(0, 4);
+
+  // New this week (published within 7 days)
+  const newThisWeek = activeItems
+    .filter(({ summary }) => summary.labels.isRecentlyAdded)
+    .map(({ summary }) => summary)
+    .slice(0, 4);
+
+  // Matching your interests (deterministic scoring on interests, skills, professions, country — no AI)
+  const profile = auth.data.profile;
+  const hasProfilePreferences =
+    profile.interests.length > 0 ||
+    profile.skills.length > 0 ||
+    profile.professions.length > 0 ||
+    Boolean(profile.country?.trim());
+
+  const recommended = hasProfilePreferences
+    ? activeItems
+        .map(({ summary, whoCanApply }) => ({
+          summary,
+          score: scoreProfileMatch(summary, whoCanApply, profile),
+        }))
+        .filter((entry) => entry.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 4)
+        .map((entry) => entry.summary)
+    : [];
 
   // Upcoming deadlines strictly from saved items (exclude expired)
   const upcomingDeadlines = savedRes.items
@@ -439,9 +620,7 @@ export async function getDashboardSummary(
     })
     .slice(0, 5);
 
-  const latest = ((latestRes.data ?? []) as unknown as RawOpportunityRow[]).map(
-    mapSummary
-  );
+  const latest = mappedPublished.slice(0, 4).map((entry) => entry.summary);
 
   let recentlyViewed: OpportunitySummary[] = [];
   if (!recentRes.error && Array.isArray(recentRes.data) && recentSlugs.length > 0) {
@@ -455,13 +634,29 @@ export async function getDashboardSummary(
       .filter((item): item is OpportunitySummary => Boolean(item));
   }
 
+  const categories = ((categoriesRes.data ?? []) as CategoryRecord[]).map(
+    (c) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      description: c.description ?? '',
+      sort_order: c.sort_order ?? 0,
+    })
+  );
+
   return {
     ok: true,
     data: {
       savedCount: savedRes.items.length,
+      closingSoon,
+      recommended,
+      hasProfilePreferences,
+      newThisWeek,
       upcomingDeadlines,
       recentlyViewed,
       latest,
+      categories,
+      totalPublishedCount: mappedPublished.length,
     },
   };
 }

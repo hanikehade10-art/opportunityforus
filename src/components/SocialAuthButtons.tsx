@@ -4,6 +4,7 @@ import { SocialProvider, useAuth } from '../context/AuthContext';
 interface SocialAuthButtonsProps {
   nextPath?: string;
   disabled?: boolean;
+  showConsentNotice?: boolean;
   onError: (message: string) => void;
 }
 
@@ -15,6 +16,7 @@ interface ProviderStatus {
 export function SocialAuthButtons({
   nextPath,
   disabled,
+  showConsentNotice = false,
   onError,
 }: SocialAuthButtonsProps) {
   const { signInWithProvider, authAvailable } = useAuth();
@@ -136,6 +138,30 @@ export function SocialAuthButtons({
               : 'Continue with GitHub'}
           </span>
         </button>
+      )}
+
+      {showConsentNotice && (
+        <p className="text-xs leading-relaxed text-ink-muted">
+          By continuing, you agree to our{' '}
+          <a
+            href="/terms"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-primary underline underline-offset-4 hover:text-[#4B6CB7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1F44] rounded-xs"
+          >
+            Terms of Use
+          </a>{' '}
+          and{' '}
+          <a
+            href="/privacy"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-primary underline underline-offset-4 hover:text-[#4B6CB7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1F44] rounded-xs"
+          >
+            Privacy Policy
+          </a>
+          .
+        </p>
       )}
 
       <div className="relative flex items-center py-1" aria-hidden="true">

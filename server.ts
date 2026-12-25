@@ -14,7 +14,10 @@ import {
   queryPublishedSlugsForSitemap,
   submitOpportunityReport,
 } from './server/opportunitiesApi';
-import { verifyAuthenticatedAccount } from './server/authApi';
+import {
+  signUpWithConsent,
+  verifyAuthenticatedAccount,
+} from './server/authApi';
 import {
   getDashboardSummary,
   getExternalAuthProviders,
@@ -423,6 +426,27 @@ async function startServer() {
       }
       res.status(503).json({
         error: 'Unable to submit your report right now. Please try again later.',
+      });
+    }
+  });
+
+  // Server-enforced email sign-up (requires explicit Terms & Privacy consent)
+  app.post('/api/auth/signup', async (req: Request, res: Response) => {
+    try {
+      const result = await signUpWithConsent(req, getSiteOrigin(req));
+      if (!result.ok) {
+        res.status(result.status).json({
+          code: result.code,
+          error: result.message,
+          duplicateAccount: Boolean(result.duplicateAccount),
+        });
+        return;
+      }
+      res.status(result.status).json(result.data);
+    } catch {
+      res.status(503).json({
+        code: 'SIGNUP_FAILED',
+        error: 'Could not complete registration right now. Please try again.',
       });
     }
   });

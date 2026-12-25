@@ -117,9 +117,15 @@ export interface SavedOpportunityItem {
 
 export interface DashboardResponse {
   savedCount: number;
+  closingSoon: OpportunitySummary[];
+  recommended: OpportunitySummary[];
+  hasProfilePreferences: boolean;
+  newThisWeek: OpportunitySummary[];
   upcomingDeadlines: SavedOpportunityItem[];
   recentlyViewed: OpportunitySummary[];
   latest: OpportunitySummary[];
+  categories: CategoryRecord[];
+  totalPublishedCount: number;
 }
 
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;

@@ -22,6 +22,9 @@ export interface AccountProfile {
   field_of_study: string | null;
   institution: string | null;
   created_at: string | null;
+  terms_accepted_at?: string | null;
+  privacy_accepted_at?: string | null;
+  terms_version?: string | null;
 }
 
 export interface UpdateProfileInput {
@@ -44,6 +47,7 @@ export interface SignUpInput {
   password: string;
   country: string;
   interest?: string;
+  acceptedTerms: boolean;
 }
 
 export interface AuthActionResult {
@@ -267,7 +271,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!supabase) {
         return {
           ok: false,
-          error: 'Account registration is temporarily unavailable. Please try again shortly.',
+          error:
+            'Account registration is temporarily unavailable. Please try again shortly.',
+        };
+      }
+
+      if (!input.acceptedTerms) {
+        return {
+          ok: false,
+          error:
+            'Please tick the box to agree to the Terms of Use and Privacy Policy before creating an account.',
         };
       }
 
@@ -291,45 +304,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password: input.password,
-          options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
-            data: {
-              display_name: fullName,
-              country,
-              interests: interest ? [interest] : [],
-            },
-          },
+        const res = await fetch('/api/auth/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fullName,
+            email,
+            password: input.password,
+            country,
+            interest,
+            acceptedTerms: true,
+          }),
         });
 
-        if (error) {
-          const friendly = toFriendlyAuthError(error);
-          const isDup =
-            error.message.toLowerCase().includes('already') ||
-            error.message.toLowerCase().includes('exists');
-          return { ok: false, error: friendly, duplicateAccount: isDup };
-        }
+        const payload = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          duplicateAccount?: boolean;
+          needsVerification?: boolean;
+          session?: { access_token: string; refresh_token: string } | null;
+        };
 
-        // When email confirmations are enabled, duplicate signups return a user with empty identities array
-        if (
-          data.user &&
-          Array.isArray(data.user.identities) &&
-          data.user.identities.length === 0
-        ) {
+        if (!res.ok) {
           return {
             ok: false,
-            duplicateAccount: true,
             error:
-              'An account with this email address already exists. Please log in or reset your password if you forgot it.',
+              payload.error ||
+              'We could not create your account right now. Please check your details and try again.',
+            duplicateAccount: Boolean(payload.duplicateAccount),
           };
         }
 
-        // Ensure unconfirmed users do not stay logged into protected features
-        if (data.session && !data.user?.email_confirmed_at) {
-          await supabase.auth.signOut({ scope: 'local' });
-          clearAccountState();
+        if (payload.session) {
+          await supabase.auth.setSession(payload.session);
         }
 
         setPendingVerificationEmail(email);
@@ -337,13 +343,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         return {
           ok: true,
-          needsVerification: !data.user?.email_confirmed_at,
+          needsVerification: payload.needsVerification !== false,
         };
       } catch (err) {
         return { ok: false, error: toFriendlyAuthError(err) };
       }
     },
-    [clearAccountState, supabase]
+    [supabase]
   );
 
   const signIn = useCallback(

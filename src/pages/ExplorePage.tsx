@@ -1,13 +1,13 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   Filter,
   RotateCcw,
-  Search,
 } from 'lucide-react';
 import { ExploreResponse } from '../types/opportunity';
 import { OpportunityCard } from '../components/OpportunityCard';
+import { OpportunitySearchBar } from '../components/OpportunitySearchBar';
 import { OpportunityCardSkeleton } from '../components/Skeletons';
 import { BackButton } from '../components/BackButton';
 
@@ -193,10 +193,9 @@ export function ExplorePage({
     onReplaceRoute(buildExploreUrl(next));
   };
 
-  const handleSearchSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleSearchSubmit = (submittedQuery: string) => {
     applyFilterPatch({
-      q: searchDraft,
+      q: submittedQuery,
       location: locationDraft,
       page: 1,
     });
@@ -238,38 +237,13 @@ export function ExplorePage({
           </div>
 
           {/* Embedded White Search Bar */}
-          <form
+          <OpportunitySearchBar
+            id="explore-search"
+            value={searchDraft}
+            onChange={setSearchDraft}
             onSubmit={handleSearchSubmit}
-            role="search"
-            aria-label="Search published opportunities"
-            className="space-y-3"
+            ariaLabel="Search published opportunities"
           >
-            <div className="flex flex-col gap-2.5 rounded-xl bg-white p-2 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.45)] sm:flex-row sm:items-center">
-              <div className="relative flex-1">
-                <label htmlFor="explore-search" className="sr-only">
-                  Keyword search
-                </label>
-                <Search
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
-                  aria-hidden="true"
-                />
-                <input
-                  id="explore-search"
-                  type="search"
-                  value={searchDraft}
-                  onChange={(e) => setSearchDraft(e.target.value)}
-                  placeholder="Search by keyword, trade, skill, hackathon, grant, or country..."
-                  className="min-h-11 w-full rounded-lg border border-transparent bg-transparent pl-10 pr-4 text-sm font-medium text-[#0B1F44] placeholder:text-slate-500 focus:border-slate-200 focus:bg-slate-50 focus:outline-none"
-                />
-              </div>
-              <button
-                type="submit"
-                className="ofu-btn-interactive inline-flex min-h-11 items-center justify-center rounded-lg bg-[#FCA311] px-6 py-2 text-sm font-bold text-[#0B1F44] hover:bg-[#E5920A] whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                Search
-              </button>
-            </div>
-
             {/* Quick-access row */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -337,7 +311,7 @@ export function ExplorePage({
                 </select>
               </div>
             </div>
-          </form>
+          </OpportunitySearchBar>
         </div>
       </section>
 

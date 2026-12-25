@@ -71,7 +71,7 @@ export interface RawOpportunityRow {
     | null;
 }
 
-const SUMMARY_SELECT_BASE = `
+export const SUMMARY_SELECT_BASE = `
   id,
   slug,
   title,
@@ -97,7 +97,7 @@ const SUMMARY_SELECT_BASE = `
 
 export const SUMMARY_SELECT = `opens_at, ${SUMMARY_SELECT_BASE}`;
 
-function isMissingOpensAtError(
+export function isMissingOpensAtError(
   err: { code?: string; message?: string } | null | undefined
 ): boolean {
   if (!err) return false;

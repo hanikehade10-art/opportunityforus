@@ -1,5 +1,11 @@
 import { Request } from 'express';
-import { createSupabaseAdminClient } from './supabaseAdmin';
+import {
+  createSupabaseAdminClient,
+  createSupabaseAnonClient,
+} from './supabaseAdmin';
+import { toFriendlyAuthError } from '../src/lib/authErrors';
+
+export const CURRENT_TERMS_VERSION = '2026-12';
 
 export interface AuthenticatedAccountPayload {
   user: {
@@ -18,6 +24,9 @@ export interface AuthenticatedAccountPayload {
     field_of_study: string | null;
     institution: string | null;
     created_at: string | null;
+    terms_accepted_at: string | null;
+    privacy_accepted_at: string | null;
+    terms_version: string | null;
   };
   role: 'user' | 'moderator' | 'admin';
 }
@@ -26,14 +35,192 @@ export type AuthCheckResult =
   | { ok: true; data: AuthenticatedAccountPayload; accessToken: string }
   | { ok: false; status: number; code: string; message: string };
 
-const PROFILE_SELECT_FIELDS =
+const PROFILE_SELECT_FIELDS_BASE =
   'id, display_name, country, interests, skills, professions, preferred_locations, education_level, field_of_study, institution, created_at';
+
+const PROFILE_SELECT_FIELDS_WITH_CONSENT = `${PROFILE_SELECT_FIELDS_BASE}, terms_accepted_at, privacy_accepted_at, terms_version`;
+
+function isMissingConsentColumnsError(
+  err: { code?: string; message?: string } | null | undefined
+): boolean {
+  if (!err) return false;
+  return (
+    (err.code === '42703' || err.code === 'PGRST204') &&
+    /(terms_accepted_at|privacy_accepted_at|terms_version)/i.test(err.message ?? '')
+  );
+}
 
 function toStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value
     .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
     .map((x) => x.trim());
+}
+
+export type SignUpApiResult =
+  | {
+      ok: true;
+      status: number;
+      data: {
+        needsVerification: boolean;
+        session: { access_token: string; refresh_token: string } | null;
+      };
+    }
+  | {
+      ok: false;
+      status: number;
+      code: string;
+      message: string;
+      duplicateAccount?: boolean;
+    };
+
+export async function signUpWithConsent(
+  req: Request,
+  siteOrigin: string
+): Promise<SignUpApiResult> {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+
+  if (body.acceptedTerms !== true) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'CONSENT_REQUIRED',
+      message:
+        'Please tick the box to agree to the Terms of Use and Privacy Policy before creating an account.',
+    };
+  }
+
+  const fullName =
+    typeof body.fullName === 'string' ? body.fullName.trim().slice(0, 100) : '';
+  const email =
+    typeof body.email === 'string'
+      ? body.email.trim().toLowerCase().slice(0, 254)
+      : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  const country =
+    typeof body.country === 'string' ? body.country.trim().slice(0, 80) : '';
+  const interest =
+    typeof body.interest === 'string' ? body.interest.trim().slice(0, 60) : '';
+
+  if (!fullName || !email || !password || !country) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'MISSING_FIELDS',
+      message: 'Please complete your full name, email, password, and country.',
+    };
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_EMAIL',
+      message: 'Please enter a valid email address.',
+    };
+  }
+
+  if (password.length < 8) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'WEAK_PASSWORD',
+      message: 'Please choose a password with at least 8 characters.',
+    };
+  }
+
+  const anon = createSupabaseAnonClient();
+  if (!anon) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'SERVICE_UNAVAILABLE',
+      message:
+        'Account registration is temporarily unavailable. Please try again shortly.',
+    };
+  }
+
+  const acceptedAt = new Date().toISOString();
+  const cleanOrigin = siteOrigin.replace(/\/+$/, '');
+
+  const { data, error } = await anon.auth.signUp({
+    email,
+    password,
+    options: {
+      emailRedirectTo: `${cleanOrigin}/auth/callback`,
+      data: {
+        display_name: fullName,
+        country,
+        interests: interest ? [interest] : [],
+        terms_accepted: true,
+        terms_accepted_at: acceptedAt,
+        privacy_accepted_at: acceptedAt,
+        terms_version: CURRENT_TERMS_VERSION,
+      },
+    },
+  });
+
+  if (error) {
+    const friendly = toFriendlyAuthError(error);
+    const msgLower = error.message.toLowerCase();
+    const isDup =
+      msgLower.includes('already') || msgLower.includes('exists');
+    return {
+      ok: false,
+      status: isDup ? 409 : 400,
+      code: isDup ? 'EMAIL_EXISTS' : 'SIGNUP_FAILED',
+      message: friendly,
+      duplicateAccount: isDup,
+    };
+  }
+
+  if (
+    data.user &&
+    Array.isArray(data.user.identities) &&
+    data.user.identities.length === 0
+  ) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'EMAIL_EXISTS',
+      duplicateAccount: true,
+      message:
+        'An account with this email address already exists. Please log in or reset your password if you forgot it.',
+    };
+  }
+
+  // Ensure consent timestamp + version are recorded on profiles even if trigger predates 011
+  const admin = createSupabaseAdminClient();
+  if (admin && data.user?.id) {
+    const { error: consentErr } = await admin
+      .from('profiles')
+      .update({
+        terms_accepted_at: acceptedAt,
+        privacy_accepted_at: acceptedAt,
+        terms_version: CURRENT_TERMS_VERSION,
+      })
+      .eq('id', data.user.id);
+
+    if (consentErr && !isMissingConsentColumnsError(consentErr)) {
+      // Non-fatal: metadata still preserves consent timestamp and version
+    }
+  }
+
+  const confirmed = Boolean(data.user?.email_confirmed_at);
+  return {
+    ok: true,
+    status: 201,
+    data: {
+      needsVerification: !confirmed,
+      session:
+        confirmed && data.session
+          ? {
+              access_token: data.session.access_token,
+              refresh_token: data.session.refresh_token,
+            }
+          : null,
+    },
+  };
 }
 
 export async function verifyAuthenticatedAccount(
@@ -90,6 +277,13 @@ export async function verifyAuthenticatedAccount(
   }
 
   const meta = (authUser.user_metadata ?? {}) as Record<string, unknown>;
+  const appMeta = (authUser.app_metadata ?? {}) as Record<string, unknown>;
+  const provider =
+    typeof appMeta.provider === 'string'
+      ? appMeta.provider.trim().toLowerCase()
+      : 'email';
+  const isOAuthUser = provider !== 'email';
+
   const rawName =
     (typeof meta.display_name === 'string' && meta.display_name.trim()) ||
     (typeof meta.full_name === 'string' && meta.full_name.trim()) ||
@@ -103,12 +297,63 @@ export async function verifyAuthenticatedAccount(
       : null;
   const metaInterests = toStringArray(meta.interests);
 
-  // Ensure profile exists & stays in sync if metadata was saved at signup
-  const { data: existingProfile, error: profFetchErr } = await admin
+  const metaTermsAcceptedAt =
+    typeof meta.terms_accepted_at === 'string' && meta.terms_accepted_at.trim()
+      ? meta.terms_accepted_at.trim()
+      : isOAuthUser
+        ? authUser.created_at ?? new Date().toISOString()
+        : null;
+  const metaPrivacyAcceptedAt =
+    typeof meta.privacy_accepted_at === 'string' &&
+    meta.privacy_accepted_at.trim()
+      ? meta.privacy_accepted_at.trim()
+      : metaTermsAcceptedAt;
+  const metaTermsVersion =
+    typeof meta.terms_version === 'string' && meta.terms_version.trim()
+      ? meta.terms_version.trim()
+      : metaTermsAcceptedAt
+        ? CURRENT_TERMS_VERSION
+        : null;
+
+  let consentColumnsSupported = true;
+  type ProfileRowShape = Record<string, unknown> & {
+    display_name?: string | null;
+    country?: string | null;
+    interests?: unknown;
+    skills?: unknown;
+    professions?: unknown;
+    preferred_locations?: unknown;
+    education_level?: string | null;
+    field_of_study?: string | null;
+    institution?: string | null;
+    created_at?: string | null;
+    terms_accepted_at?: string | null;
+    privacy_accepted_at?: string | null;
+    terms_version?: string | null;
+  };
+
+  let existingProfile: ProfileRowShape | null = null;
+  let profFetchErr: { code?: string; message?: string } | null = null;
+
+  const firstFetch = await admin
     .from('profiles')
-    .select(PROFILE_SELECT_FIELDS)
+    .select(PROFILE_SELECT_FIELDS_WITH_CONSENT)
     .eq('id', authUser.id)
     .maybeSingle();
+
+  if (firstFetch.error && isMissingConsentColumnsError(firstFetch.error)) {
+    consentColumnsSupported = false;
+    const fallbackFetch = await admin
+      .from('profiles')
+      .select(PROFILE_SELECT_FIELDS_BASE)
+      .eq('id', authUser.id)
+      .maybeSingle();
+    existingProfile = fallbackFetch.data as ProfileRowShape | null;
+    profFetchErr = fallbackFetch.error;
+  } else {
+    existingProfile = firstFetch.data as ProfileRowShape | null;
+    profFetchErr = firstFetch.error;
+  }
 
   if (profFetchErr) {
     return {
@@ -120,16 +365,27 @@ export async function verifyAuthenticatedAccount(
   }
 
   let profile = existingProfile;
+  const selectFields = consentColumnsSupported
+    ? PROFILE_SELECT_FIELDS_WITH_CONSENT
+    : PROFILE_SELECT_FIELDS_BASE;
+
   if (!profile) {
+    const insertPayload: Record<string, unknown> = {
+      id: authUser.id,
+      display_name: metaName,
+      country: metaCountry,
+      interests: metaInterests,
+    };
+    if (consentColumnsSupported && metaTermsAcceptedAt) {
+      insertPayload.terms_accepted_at = metaTermsAcceptedAt;
+      insertPayload.privacy_accepted_at = metaPrivacyAcceptedAt;
+      insertPayload.terms_version = metaTermsVersion;
+    }
+
     const { data: inserted, error: insertErr } = await admin
       .from('profiles')
-      .insert({
-        id: authUser.id,
-        display_name: metaName,
-        country: metaCountry,
-        interests: metaInterests,
-      })
-      .select(PROFILE_SELECT_FIELDS)
+      .insert(insertPayload)
+      .select(selectFields)
       .single();
 
     if (insertErr) {
@@ -140,28 +396,39 @@ export async function verifyAuthenticatedAccount(
         message: 'Unable to prepare your account right now.',
       };
     }
-    profile = inserted;
+    profile = inserted as unknown as ProfileRowShape;
   } else {
     const needsName = !profile.display_name?.trim() && Boolean(metaName);
     const needsCountry = !profile.country && Boolean(metaCountry);
     const needsInterests =
       (!Array.isArray(profile.interests) || profile.interests.length === 0) &&
       metaInterests.length > 0;
+    const needsConsent =
+      consentColumnsSupported &&
+      !profile.terms_accepted_at &&
+      Boolean(metaTermsAcceptedAt);
 
-    if (needsName || needsCountry || needsInterests) {
+    if (needsName || needsCountry || needsInterests || needsConsent) {
+      const updatePayload: Record<string, unknown> = {
+        display_name: needsName ? metaName : profile.display_name,
+        country: needsCountry ? metaCountry : profile.country,
+        interests: needsInterests ? metaInterests : profile.interests,
+      };
+      if (needsConsent) {
+        updatePayload.terms_accepted_at = metaTermsAcceptedAt;
+        updatePayload.privacy_accepted_at = metaPrivacyAcceptedAt;
+        updatePayload.terms_version = metaTermsVersion;
+      }
+
       const { data: updated } = await admin
         .from('profiles')
-        .update({
-          display_name: needsName ? metaName : profile.display_name,
-          country: needsCountry ? metaCountry : profile.country,
-          interests: needsInterests ? metaInterests : profile.interests,
-        })
+        .update(updatePayload)
         .eq('id', authUser.id)
-        .select(PROFILE_SELECT_FIELDS)
+        .select(selectFields)
         .maybeSingle();
 
       if (updated) {
-        profile = updated;
+        profile = updated as unknown as ProfileRowShape;
       }
     }
   }
@@ -202,9 +469,10 @@ export async function verifyAuthenticatedAccount(
       profile: {
         display_name: profile?.display_name ?? metaName,
         country: profile?.country ?? metaCountry,
-        interests: toStringArray(profile?.interests).length > 0
-          ? toStringArray(profile?.interests)
-          : metaInterests,
+        interests:
+          toStringArray(profile?.interests).length > 0
+            ? toStringArray(profile?.interests)
+            : metaInterests,
         skills: toStringArray(profile?.skills),
         professions: toStringArray(profile?.professions),
         preferred_locations: toStringArray(profile?.preferred_locations),
@@ -224,6 +492,18 @@ export async function verifyAuthenticatedAccount(
             ? profile.institution.trim()
             : null,
         created_at: profile?.created_at ?? null,
+        terms_accepted_at:
+          typeof profile?.terms_accepted_at === 'string'
+            ? profile.terms_accepted_at
+            : metaTermsAcceptedAt,
+        privacy_accepted_at:
+          typeof profile?.privacy_accepted_at === 'string'
+            ? profile.privacy_accepted_at
+            : metaPrivacyAcceptedAt,
+        terms_version:
+          typeof profile?.terms_version === 'string'
+            ? profile.terms_version
+            : metaTermsVersion,
       },
       role,
     },

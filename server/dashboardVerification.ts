@@ -275,6 +275,36 @@ export async function runLiveDashboardVerification(): Promise<
         : removeErrA?.message || 'Remove failed.',
     });
 
+    // 11. Dashboard summary API returns Closing soon, Matching your interests, New this week, and categories
+    const dashRes = await fetch('http://127.0.0.1:3000/api/dashboard', {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    const dashPayload = (await dashRes.json().catch(() => null)) as {
+      closingSoon?: unknown[];
+      recommended?: unknown[];
+      hasProfilePreferences?: boolean;
+      newThisWeek?: unknown[];
+      categories?: unknown[];
+      totalPublishedCount?: number;
+    } | null;
+
+    const dashShapeOk =
+      dashRes.ok &&
+      Array.isArray(dashPayload?.closingSoon) &&
+      Array.isArray(dashPayload?.recommended) &&
+      typeof dashPayload?.hasProfilePreferences === 'boolean' &&
+      Array.isArray(dashPayload?.newThisWeek) &&
+      Array.isArray(dashPayload?.categories) &&
+      typeof dashPayload?.totalPublishedCount === 'number';
+
+    results.push({
+      name: 'Dashboard API returns Closing soon, Matching your interests, New this week, and categories',
+      passed: dashShapeOk,
+      detail: dashShapeOk
+        ? `closingSoon=${dashPayload?.closingSoon?.length}, recommended=${dashPayload?.recommended?.length}, newThisWeek=${dashPayload?.newThisWeek?.length}, categories=${dashPayload?.categories?.length}`
+        : `status=${dashRes.status}`,
+    });
+
     return results;
   } finally {
     await Promise.all([

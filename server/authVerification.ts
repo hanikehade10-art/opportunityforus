@@ -214,6 +214,30 @@ export async function runLiveAuthVerification(
       detail: `logoutCleared=${!postLogoutSession.session}, recoveryVerified=${!recoveryVerifyRes.error}, passwordUpdated=${!updatePassRes.error}, oldPassBlocked=${Boolean(oldPassLogin.error)}, newPassLogin=${!newPassLogin.error}`,
     });
 
+    // 6. Server refuses sign-up without Terms & Privacy consent
+    const consentRejectedRes = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: 'No Consent User',
+        email: `noconsent-${runSuffix}@opportunityforus.tech`,
+        password: initialPassword,
+        country: 'Nigeria',
+        acceptedTerms: false,
+      }),
+    });
+    const consentRejectedJson = (await consentRejectedRes
+      .json()
+      .catch(() => ({}))) as { code?: string };
+
+    checks.push({
+      name: '6. Server refuses email sign-up without Terms & Privacy consent',
+      passed:
+        consentRejectedRes.status === 400 &&
+        consentRejectedJson.code === 'CONSENT_REQUIRED',
+      detail: `status=${consentRejectedRes.status}, code=${consentRejectedJson.code ?? 'none'}`,
+    });
+
     await anon.auth.signOut();
     return checks;
   } finally {
