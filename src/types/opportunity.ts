@@ -394,3 +394,32 @@ export function formatFormatLabel(format: OpportunityFormat): string {
       return 'Hybrid (online & in person)';
   }
 }
+
+export interface DefaultOpportunityImage {
+  url: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
+const DEFAULT_LISTING_IMAGES: Record<string, DefaultOpportunityImage> = {
+  'caine-prize-for-african-writing-2027': {
+    url: '/assets/aistudio/1798212939606_cf9f7c6d.jpg',
+    alt: 'Table of African short fiction anthologies, books, and manuscripts for the Caine Prize for African Writing',
+    width: 2688,
+    height: 1512,
+  },
+  'israel-ezeadiruo-foundation-isef': {
+    url: '/assets/aistudio/1798213108538_48f9ce46.jpg',
+    alt: 'Israel Ezeadiruo Foundation (ISEF) scholarship award ceremony in Makurdi with students holding scholarship cheques',
+    width: 1728,
+    height: 2304,
+  },
+};
+
+export function getDefaultOpportunityImage(
+  slug?: string | null
+): DefaultOpportunityImage | null {
+  if (!slug) return null;
+  return DEFAULT_LISTING_IMAGES[slug] ?? null;
+}

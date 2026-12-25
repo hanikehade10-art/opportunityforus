@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { OpportunitySummary, formatShortDate } from '../types/opportunity';
+import {
+  OpportunitySummary,
+  formatShortDate,
+  getDefaultOpportunityImage,
+} from '../types/opportunity';
 import {
   CategoryIcon,
   getCategoryFallbackTheme,
@@ -34,7 +38,14 @@ export function OpportunityCard({
   const href = `/opportunities/${opportunity.slug}`;
   const [imgError, setImgError] = useState(false);
 
-  const hasImage = Boolean(opportunity.image_url) && !imgError;
+  const fallbackImage = getDefaultOpportunityImage(opportunity.slug);
+  const imageUrl = opportunity.image_url || fallbackImage?.url || null;
+  const imageAlt =
+    opportunity.image_alt ||
+    (opportunity.image_url ? opportunity.title : fallbackImage?.alt) ||
+    opportunity.title;
+
+  const hasImage = Boolean(imageUrl) && !imgError;
   const categorySlug = opportunity.category?.slug;
   const iconName = getCategoryIconName(categorySlug);
   const fallbackTheme = getCategoryFallbackTheme(categorySlug);
@@ -51,23 +62,19 @@ export function OpportunityCard({
           e.preventDefault();
           onNavigate(href);
         }}
-        aria-label={
-          hasImage
-            ? opportunity.image_alt || opportunity.title
-            : `View ${opportunity.title}`
-        }
+        aria-label={hasImage ? imageAlt : `View ${opportunity.title}`}
         className="shrink-0 self-start rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FCA311]"
       >
         {hasImage ? (
           <img
-            src={opportunity.image_url!}
-            alt={opportunity.image_alt || opportunity.title}
+            src={imageUrl!}
+            alt={imageAlt}
             width={120}
             height={90}
             loading="lazy"
             decoding="async"
             onError={() => setImgError(true)}
-            className="block h-[84px] w-[112px] sm:h-[90px] sm:w-[120px] rounded-lg border border-hairline bg-surface-muted object-cover"
+            className="block h-[84px] w-[112px] sm:h-[90px] sm:w-[120px] rounded-lg border border-hairline bg-surface-muted object-cover object-center"
           />
         ) : (
           <div

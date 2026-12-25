@@ -11,6 +11,7 @@ import {
   OpportunitySummary,
   TagRecord,
   computeOpportunityLabels,
+  getDefaultOpportunityImage,
 } from '../src/types/opportunity';
 
 export interface RawOpportunityRow {
@@ -311,10 +312,21 @@ export function mapSummary(row: RawOpportunityRow): OpportunitySummary {
     deadline_timezone: row.deadline_timezone,
     is_rolling: row.is_rolling,
     published_at: row.published_at,
-    image_url: row.image_url ?? null,
-    image_alt: row.image_alt ?? null,
-    image_width: row.image_width ?? null,
-    image_height: row.image_height ?? null,
+    ...(() => {
+      const defaultImage = getDefaultOpportunityImage(row.slug);
+      return {
+        image_url: row.image_url || defaultImage?.url || null,
+        image_alt:
+          row.image_alt ||
+          (row.image_url ? null : defaultImage?.alt ?? null),
+        image_width:
+          row.image_width ??
+          (row.image_url ? null : defaultImage?.width ?? null),
+        image_height:
+          row.image_height ??
+          (row.image_url ? null : defaultImage?.height ?? null),
+      };
+    })(),
     status: row.status,
     is_verified: row.is_verified,
     is_sample: row.is_sample,

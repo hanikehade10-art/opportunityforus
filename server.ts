@@ -1167,8 +1167,19 @@ async function startServer() {
       const opp = await queryOpportunityBySlug(slug).catch(() => null);
       const allowIndex =
         indexingOn && Boolean(opp) && !opp?.is_sample && !opp?.labels.isExpired;
-      const ogImageUrl = opp?.image_url || `${origin}/og-share.png`;
-      const ogImageType = opp?.image_url ? 'image/webp' : 'image/png';
+      const rawImageUrl = opp?.image_url ?? null;
+      const ogImageUrl = rawImageUrl
+        ? rawImageUrl.startsWith('http')
+          ? rawImageUrl
+          : `${origin}${rawImageUrl}`
+        : `${origin}/og-share.png`;
+      const ogImageType = rawImageUrl
+        ? rawImageUrl.endsWith('.jpg') || rawImageUrl.endsWith('.jpeg')
+          ? 'image/jpeg'
+          : rawImageUrl.endsWith('.webp')
+            ? 'image/webp'
+            : 'image/png'
+        : 'image/png';
       const meta = opp
         ? {
             title: `${opp.title} — OpportunityForUs (OFU)`,
@@ -1179,8 +1190,8 @@ async function startServer() {
             imageUrl: ogImageUrl,
             imageAlt: opp.image_alt || `${opp.title} on OpportunityForUs (OFU)`,
             imageType: ogImageType,
-            imageWidth: opp.image_url ? (opp.image_width ?? 800) : 1200,
-            imageHeight: opp.image_url ? (opp.image_height ?? 600) : 630,
+            imageWidth: rawImageUrl ? (opp.image_width ?? 800) : 1200,
+            imageHeight: rawImageUrl ? (opp.image_height ?? 600) : 630,
           }
         : {
             title: 'This opportunity is no longer available — OpportunityForUs (OFU)',

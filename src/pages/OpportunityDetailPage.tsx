@@ -14,6 +14,7 @@ import {
   formatOpensText,
   formatOpeningAndDeadlineSummary,
   formatShortDate,
+  getDefaultOpportunityImage,
 } from '../types/opportunity';
 import { OpportunityBadges } from '../components/OpportunityBadges';
 import { BackButton } from '../components/BackButton';
@@ -225,6 +226,7 @@ export function OpportunityDetailPage({
               isSample={opportunity.is_sample}
               isVerified={opportunity.is_verified}
               labels={opportunity.labels}
+              showOpenNow
             />
 
             <p className="text-sm font-semibold text-[#FCA311]">
@@ -266,19 +268,32 @@ export function OpportunityDetailPage({
       </section>
 
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-6">
-        {opportunity.image_url && (
-          <figure className="overflow-hidden rounded-[var(--radius-card)] border border-hairline bg-white shadow-[0_6px_24px_-16px_rgba(11,31,68,0.12)]">
-            <img
-              src={opportunity.image_url}
-              alt={opportunity.image_alt || opportunity.title}
-              width={opportunity.image_width ?? 800}
-              height={opportunity.image_height ?? 600}
-              loading="eager"
-              decoding="async"
-              className="mx-auto max-h-[420px] w-full object-contain bg-white"
-            />
-          </figure>
-        )}
+        {(() => {
+          const fallbackImg = getDefaultOpportunityImage(opportunity.slug);
+          const topImageUrl = opportunity.image_url || fallbackImg?.url || null;
+          if (!topImageUrl) return null;
+          const topImageAlt =
+            opportunity.image_alt ||
+            (opportunity.image_url ? opportunity.title : fallbackImg?.alt) ||
+            opportunity.title;
+          const topImageWidth =
+            opportunity.image_width ?? (opportunity.image_url ? 800 : fallbackImg?.width ?? 800);
+          const topImageHeight =
+            opportunity.image_height ?? (opportunity.image_url ? 600 : fallbackImg?.height ?? 600);
+          return (
+            <figure className="overflow-hidden rounded-[var(--radius-card)] border border-hairline bg-white shadow-[0_6px_24px_-16px_rgba(11,31,68,0.12)]">
+              <img
+                src={topImageUrl}
+                alt={topImageAlt}
+                width={topImageWidth}
+                height={topImageHeight}
+                loading="eager"
+                decoding="async"
+                className="mx-auto max-h-[420px] w-full object-contain bg-white"
+              />
+            </figure>
+          );
+        })()}
 
         {/* Elevated Action Strip */}
         <header className="rounded-[var(--radius-card)] border border-hairline bg-card p-5 sm:p-6 space-y-4 shadow-[0_6px_24px_-16px_rgba(11,31,68,0.18)]">

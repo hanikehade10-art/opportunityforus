@@ -12,6 +12,7 @@ interface OpportunityBadgesProps {
   isSample: boolean;
   isVerified: boolean;
   labels: OpportunityLabels;
+  showOpenNow?: boolean;
 }
 
 function formatClosingBadgeText(days: number): string {
@@ -30,6 +31,7 @@ export function OpportunityBadges({
   isSample,
   isVerified,
   labels,
+  showOpenNow = false,
 }: OpportunityBadgesProps) {
   const showClosingBadge =
     !labels.isExpired &&
@@ -42,7 +44,11 @@ export function OpportunityBadges({
     !labels.isExpired && labels.isOpensSoon && labels.daysUntilOpen !== null;
 
   const showOpenNowBadge =
-    !labels.isExpired && !labels.isOpensSoon && !labels.isRolling && labels.isOpenNow;
+    showOpenNow &&
+    !labels.isExpired &&
+    !labels.isOpensSoon &&
+    !labels.isRolling &&
+    labels.isOpenNow;
 
   const showRollingBadge =
     !labels.isExpired && !labels.isOpensSoon && labels.isRolling;
