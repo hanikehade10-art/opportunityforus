@@ -47,6 +47,7 @@ import {
 } from './components/HomepageAnimations';
 import { FloatingPaperPlane3D } from './components/FloatingIllustrations';
 import { CategoryOnboardingCard } from './components/CategoryOnboardingCard';
+import { SeasonalGreetingBanner } from './components/SeasonalGreetingBanner';
 import { useAuth } from './context/AuthContext';
 import { HighlightsResponse } from './types/opportunity';
 
@@ -732,6 +733,8 @@ export default function App() {
           </div>
         ) : (
           <div>
+            <SeasonalGreetingBanner />
+
             {/* 1. Monumental Midnight Navy Hero */}
             <section
               aria-labelledby="hero-heading"

@@ -221,9 +221,142 @@ textarea {
   .ofu-float-sway,
   .ofu-float-sway-alt,
   .ofu-sparkle,
-  .ofu-sparkle-delay {
+  .ofu-sparkle-delay,
+  .ofu-xmas-snowflake,
+  .ofu-xmas-light,
+  .ofu-xmas-star,
+  .ofu-ny-firework,
+  .ofu-ny-shimmer {
     animation: none;
     transform: none;
   }
+}
+
+/* Seasonal Christmas & New Year celebration animations (auto-controlled by seasonal schedule) */
+@keyframes ofu-xmas-snow {
+  0% {
+    transform: translate3d(0, -12px, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(18px, 420px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes ofu-xmas-snow-left {
+  0% {
+    transform: translate3d(0, -12px, 0);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.8;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate3d(-16px, 420px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes ofu-xmas-twinkle {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes ofu-xmas-star-glow {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.96) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06) rotate(8deg);
+  }
+}
+
+@keyframes ofu-ny-firework-bloom {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.76) rotate(-4deg);
+  }
+  38% {
+    opacity: 1;
+    transform: scale(1.06) rotate(4deg);
+  }
+  70% {
+    opacity: 0.78;
+    transform: scale(1) rotate(6deg);
+  }
+  100% {
+    opacity: 0.35;
+    transform: scale(0.76) rotate(-4deg);
+  }
+}
+
+@keyframes ofu-ny-shimmer-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.2);
+  }
+}
+
+.ofu-xmas-snowflake {
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+.ofu-xmas-snowflake-r {
+  animation-name: ofu-xmas-snow;
+}
+
+.ofu-xmas-snowflake-l {
+  animation-name: ofu-xmas-snow-left;
+}
+
+.ofu-xmas-light {
+  animation: ofu-xmas-twinkle 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.ofu-xmas-star {
+  animation: ofu-xmas-star-glow 4.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.ofu-ny-firework {
+  animation: ofu-ny-firework-bloom 4.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.ofu-ny-shimmer {
+  animation: ofu-ny-shimmer-pulse 3.6s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
